@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows7.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <AssemblyName>Aml.Editor.Plugin.MtpVerification</AssemblyName>
+    <RootNamespace>Aml.Editor.Plugin.MtpVerification</RootNamespace>
+    <PackageId>Aml.Editor.Plugin.MtpVerification</PackageId>
+    <PackageTags>AMLEditor; AMLEditorPlugin.Net; AutomationML; MTP</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Plugin.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aml.Editor.Plugin.MtpVerification.Core\Aml.Editor.Plugin.MtpVerification.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aml.Editor.Plugin.Contract" Version="4.3.0" PrivateAssets="all">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="Aml.Engine" Version="4.5.0" PrivateAssets="all">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="Aml.Engine.Services" Version="4.3.0" PrivateAssets="all">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="Aml.Skins" Version="2.2.0" PrivateAssets="all">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="Aml.Toolkit" Version="5.3.0" PrivateAssets="all">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="MahApps.Metro" Version="3.0.0-rc0529" PrivateAssets="all">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="MahApps.Metro.IconPacks" Version="5.1.0" PrivateAssets="all">
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Pack the deps.json alongside the DLL — mandatory for AML Editor 6.4+ loading -->
+  <ItemGroup>
+    <None Include="$(OutputPath)$(AssemblyName).deps.json" Pack="true"
+          PackagePath="lib/$(TargetFramework)/$(AssemblyName).deps.json" />
+  </ItemGroup>
+</Project>
