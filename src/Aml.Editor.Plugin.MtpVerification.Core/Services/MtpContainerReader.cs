@@ -1,0 +1,48 @@
+using System.IO.Compression;
+using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
+using Aml.Editor.Plugin.MtpVerification.Core.Models;
+using Aml.Engine.CAEX;
+
+namespace Aml.Editor.Plugin.MtpVerification.Core.Services;
+
+public sealed class MtpContainerReader : IMtpContainerReader
+{
+    public MtpContext Read(string containerPath)
+    {
+        using var zip = ZipFile.OpenRead(containerPath);
+
+        var amlEntry = zip.Entries
+            .Where(e => e.FullName.EndsWith(".aml", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(e => e.Name.Contains("manifest", StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault()
+            ?? throw new ContainerFormatException("No .aml entry found in the MTP container.");
+
+        CAEXDocument doc;
+        try
+        {
+            using var entryStream = amlEntry.Open();
+            using var buffer = new MemoryStream();
+            entryStream.CopyTo(buffer);
+            buffer.Position = 0;
+            doc = CAEXDocument.LoadFromStream(buffer);
+        }
+        catch (Exception ex) when (ex is not ContainerFormatException)
+        {
+            throw new ContainerFormatException($"Failed to parse embedded AML: {ex.Message}");
+        }
+
+        var firstHierarchy = doc.CAEXFile?.InstanceHierarchy?.FirstOrDefault();
+        var moduleName = firstHierarchy?.Name;
+        // InternalElement.Count is an int property, not a LINQ Count() extension method
+        var aspectCount = firstHierarchy?.InternalElement?.Count ?? 0;
+        // SchemaVersion lives on CAEXFileType; SchemaVersionString is the equivalent on CAEXDocument
+        var caexVersion = doc.CAEXFile?.SchemaVersion ?? doc.SchemaVersionString;
+
+        return new MtpContext(
+            ContainerPath: containerPath,
+            ModuleName: moduleName,
+            MtpVersion: null,
+            CaexVersion: caexVersion,
+            AspectCount: aspectCount);
+    }
+}

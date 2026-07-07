@@ -1,0 +1,61 @@
+using System.IO.Compression;
+using System.Text;
+using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
+using Aml.Editor.Plugin.MtpVerification.Core.Services;
+
+namespace Aml.Editor.Plugin.MtpVerification.Core.Tests;
+
+public class MtpContainerReaderTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "mtp-rd-" + Guid.NewGuid());
+    public MtpContainerReaderTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+    private const string MinimalAml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <CAEXFile SchemaVersion="3.0" FileName="root.aml"
+                  xmlns="http://www.dke.de/CAEX">
+          <InstanceHierarchy Name="TestModule">
+            <InternalElement Name="Communication" ID="1" />
+            <InternalElement Name="Services" ID="2" />
+          </InstanceHierarchy>
+        </CAEXFile>
+        """;
+
+    private string BuildMtp(string amlContent, string amlEntryName = "root.aml")
+    {
+        var path = Path.Combine(_dir, "module.mtp");
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        var entry = zip.CreateEntry(amlEntryName);
+        using var s = new StreamWriter(entry.Open(), Encoding.UTF8);
+        s.Write(amlContent);
+        return path;
+    }
+
+    [Fact]
+    public void Read_ValidContainer_ExtractsContext()
+    {
+        var ctx = new MtpContainerReader().Read(BuildMtp(MinimalAml));
+
+        Assert.EndsWith("module.mtp", ctx.ContainerPath);
+        Assert.Equal("TestModule", ctx.ModuleName);
+        Assert.Equal(2, ctx.AspectCount);
+        Assert.False(string.IsNullOrEmpty(ctx.CaexVersion));
+    }
+
+    [Fact]
+    public void Read_NoAmlEntry_Throws()
+    {
+        var path = Path.Combine(_dir, "noaml.mtp");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            zip.CreateEntry("readme.txt");
+        Assert.Throws<ContainerFormatException>(() => new MtpContainerReader().Read(path));
+    }
+
+    [Fact]
+    public void Read_MalformedAml_Throws()
+    {
+        Assert.Throws<ContainerFormatException>(
+            () => new MtpContainerReader().Read(BuildMtp("<not-caex></nope>")));
+    }
+}
