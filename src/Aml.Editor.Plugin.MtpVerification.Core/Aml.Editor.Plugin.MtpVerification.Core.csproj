@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Aml.Editor.Plugin.MtpVerification.Core</RootNamespace>
+    <AssemblyName>Aml.Editor.Plugin.MtpVerification.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aml.Engine" Version="4.5.0" />
+  </ItemGroup>
+</Project>
