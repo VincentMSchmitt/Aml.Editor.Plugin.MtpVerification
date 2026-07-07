@@ -1,48 +1,110 @@
 using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
-using Aml.Editor.Plugin.MtpVerification.Core.Models;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Services;
 
 public sealed class ValidationOrchestrator : IValidationOrchestrator
 {
-    private static readonly ValidationSummary EmptySummary = new(0, 0, 0, 0, 0);
+    private static readonly int[] ExportBackoffSeconds = { 0, 2, 3, 5, 8, 13 };
 
     private readonly ILocalPreflightValidator _preflight;
+    private readonly ISemodiaAuthClient _authClient;
     private readonly ISemodiaMtpClient _client;
-    private readonly IValidationReportMapper _mapper;
-    private readonly ISecretStore _secrets;
+    private readonly ICredentialStore _credentials;
+    private readonly Func<int, CancellationToken, Task> _delay;
+
+    private string? _cachedJwt;
 
     public ValidationOrchestrator(
         ILocalPreflightValidator preflight,
+        ISemodiaAuthClient authClient,
         ISemodiaMtpClient client,
-        IValidationReportMapper mapper,
-        ISecretStore secrets)
+        ICredentialStore credentials,
+        Func<int, CancellationToken, Task>? delay = null)
     {
         _preflight = preflight;
+        _authClient = authClient;
         _client = client;
-        _mapper = mapper;
-        _secrets = secrets;
+        _credentials = credentials;
+        _delay = delay ?? ((seconds, ct) => Task.Delay(TimeSpan.FromSeconds(seconds), ct));
     }
 
     public async Task<ValidationOutcome> ValidateAsync(string containerPath, CancellationToken ct)
     {
         var preflight = _preflight.Validate(containerPath);
         if (preflight.HasBlockingErrors)
+            return new ValidationOutcome(true, preflight.Diagnostics, null, null, false);
+
+        // Fail fast on missing/bad credentials before doing any other work.
+        await EnsureTokenAsync(ct).ConfigureAwait(false);
+
+        var isRedacted = await TryIsRedactedAsync(ct).ConfigureAwait(false);
+        var reportId = await WithAuthRetryAsync(
+            jwt => DoValidateAsync(containerPath, jwt, ct), ct).ConfigureAwait(false);
+
+        byte[]? pdf = null;
+        foreach (var delaySeconds in ExportBackoffSeconds)
         {
-            return new ValidationOutcome(true, preflight.Diagnostics,
-                Array.Empty<ViolationRow>(), EmptySummary);
+            if (delaySeconds > 0) await _delay(delaySeconds, ct).ConfigureAwait(false);
+            try
+            {
+                pdf = await WithAuthRetryAsync(
+                    jwt => _client.ExportReportAsync(reportId, jwt, ct), ct).ConfigureAwait(false);
+                break;
+            }
+            catch (ReportNotReadyException)
+            {
+                // not ready yet — keep polling within the backoff schedule
+            }
         }
 
-        var apiKey = _secrets.GetApiKey();
-        if (string.IsNullOrWhiteSpace(apiKey))
-            throw new AuthenticationException("No API key configured. Open Settings to add one.");
+        return new ValidationOutcome(false, preflight.Diagnostics, reportId, pdf, isRedacted);
+    }
 
-        await using var stream = File.OpenRead(containerPath);
-        var dto = await _client
-            .ValidateAsync(stream, Path.GetFileName(containerPath), apiKey, ct)
-            .ConfigureAwait(false);
+    private async Task<string> DoValidateAsync(string containerPath, string jwt, CancellationToken ct)
+    {
+        using var stream = File.OpenRead(containerPath);
+        return await _client.ValidateAsync(stream, Path.GetFileName(containerPath), jwt, ct)
+                             .ConfigureAwait(false);
+    }
 
-        var (rows, summary) = _mapper.Map(dto);
-        return new ValidationOutcome(false, preflight.Diagnostics, rows, summary);
+    private async Task<bool> TryIsRedactedAsync(CancellationToken ct)
+    {
+        try
+        {
+            var planName = await WithAuthRetryAsync(
+                jwt => _authClient.GetPlanNameAsync(jwt, ct), ct).ConfigureAwait(false);
+            return planName.Contains("free", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false; // best-effort — a plan-name lookup failure must not block validation
+        }
+    }
+
+    private async Task<string> EnsureTokenAsync(CancellationToken ct)
+    {
+        if (_cachedJwt is not null) return _cachedJwt;
+
+        var creds = _credentials.GetCredentials();
+        if (creds is null)
+            throw new AuthenticationException("No Semodia login configured. Open Settings to sign in.");
+
+        _cachedJwt = await _authClient.LoginAsync(creds.Email, creds.Password, ct).ConfigureAwait(false);
+        return _cachedJwt;
+    }
+
+    private async Task<T> WithAuthRetryAsync<T>(Func<string, Task<T>> action, CancellationToken ct)
+    {
+        var jwt = await EnsureTokenAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await action(jwt).ConfigureAwait(false);
+        }
+        catch (AuthenticationException)
+        {
+            _cachedJwt = null;
+            var retryJwt = await EnsureTokenAsync(ct).ConfigureAwait(false);
+            return await action(retryJwt).ConfigureAwait(false);
+        }
     }
 }

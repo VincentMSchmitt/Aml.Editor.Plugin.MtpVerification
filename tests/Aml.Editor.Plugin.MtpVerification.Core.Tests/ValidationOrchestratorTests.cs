@@ -11,6 +11,8 @@ public class ValidationOrchestratorTests : IDisposable
     public ValidationOrchestratorTests() => File.WriteAllText(_file, "content");
     public void Dispose() { try { File.Delete(_file); } catch { } }
 
+    private static Task NoDelay(int seconds, CancellationToken ct) => Task.CompletedTask;
+
     private sealed class StubPreflight(bool blocking) : ILocalPreflightValidator
     {
         public PreflightResult Validate(string p) => new(new[]
@@ -19,11 +21,51 @@ public class ValidationOrchestratorTests : IDisposable
         });
     }
 
-    private sealed class StubClient(ValidationResultDto dto) : ISemodiaMtpClient
+    private sealed class StubAuthClient(string planName = "Personal Pro", int failLoginTimes = 0) : ISemodiaAuthClient
     {
-        public Task<ValidationResultDto> ValidateAsync(Stream s, string f, string k, CancellationToken ct)
-            => Task.FromResult(dto);
-        public Task<bool> VerifyKeyAsync(string k, CancellationToken ct) => Task.FromResult(true);
+        private int _loginAttempts;
+        public int LoginCallCount { get; private set; }
+
+        public Task<string> LoginAsync(string email, string password, CancellationToken ct)
+        {
+            LoginCallCount++;
+            _loginAttempts++;
+            if (_loginAttempts <= failLoginTimes)
+                throw new AuthenticationException("bad login");
+            return Task.FromResult($"jwt-{_loginAttempts}");
+        }
+
+        public Task<string> GetPlanNameAsync(string jwt, CancellationToken ct) => Task.FromResult(planName);
+    }
+
+    private sealed class StubClient(string reportId, int notReadyAttempts, byte[]? pdf) : ISemodiaMtpClient
+    {
+        private int _exportAttempts;
+
+        public Task<string> ValidateAsync(Stream s, string f, string jwt, CancellationToken ct)
+            => Task.FromResult(reportId);
+
+        public Task<byte[]> ExportReportAsync(string id, string jwt, CancellationToken ct)
+        {
+            _exportAttempts++;
+            if (_exportAttempts <= notReadyAttempts)
+                throw new ReportNotReadyException(id);
+            return Task.FromResult(pdf ?? Array.Empty<byte>());
+        }
+    }
+
+    private sealed class FlakyOnceClient(string reportId, byte[] pdf) : ISemodiaMtpClient
+    {
+        private int _validateAttempts;
+
+        public Task<string> ValidateAsync(Stream s, string f, string jwt, CancellationToken ct)
+        {
+            _validateAttempts++;
+            if (_validateAttempts == 1) throw new AuthenticationException("expired");
+            return Task.FromResult(reportId);
+        }
+
+        public Task<byte[]> ExportReportAsync(string id, string jwt, CancellationToken ct) => Task.FromResult(pdf);
     }
 
     [Fact]
@@ -31,49 +73,102 @@ public class ValidationOrchestratorTests : IDisposable
     {
         var sut = new ValidationOrchestrator(
             new StubPreflight(blocking: true),
-            new StubClient(new ValidationResultDto()),
-            new ValidationReportMapper(),
-            new InMemorySecretStore());
+            new StubAuthClient(),
+            new StubClient("r1", 0, new byte[] { 1 }),
+            new InMemoryCredentialStore(),
+            NoDelay);
 
         var outcome = await sut.ValidateAsync(_file, CancellationToken.None);
 
         Assert.True(outcome.PreflightBlocked);
-        Assert.Empty(outcome.Rows);
+        Assert.Null(outcome.ReportId);
+        Assert.Null(outcome.PdfBytes);
     }
 
     [Fact]
-    public async Task Validate_NoApiKey_ThrowsAuthentication()
+    public async Task Validate_NoCredentials_ThrowsAuthentication()
     {
         var sut = new ValidationOrchestrator(
             new StubPreflight(blocking: false),
-            new StubClient(new ValidationResultDto()),
-            new ValidationReportMapper(),
-            new InMemorySecretStore());   // empty
+            new StubAuthClient(),
+            new StubClient("r1", 0, new byte[] { 1 }),
+            new InMemoryCredentialStore(),   // empty
+            NoDelay);
 
         await Assert.ThrowsAsync<AuthenticationException>(
             () => sut.ValidateAsync(_file, CancellationToken.None));
     }
 
     [Fact]
-    public async Task Validate_Success_ReturnsMappedRows()
+    public async Task Validate_Success_ReturnsReportAndPdf()
     {
-        var secrets = new InMemorySecretStore();
-        secrets.SetApiKey("k");
-        var dto = new ValidationResultDto
-        {
-            DetectedViolations = new()
-            {
-                new ViolationDto { Severity = "Error", RuleId = "R1", Message = "m" }
-            }
-        };
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        var pdfBytes = new byte[] { 1, 2, 3 };
         var sut = new ValidationOrchestrator(
-            new StubPreflight(blocking: false), new StubClient(dto),
-            new ValidationReportMapper(), secrets);
+            new StubPreflight(blocking: false),
+            new StubAuthClient(planName: "Personal Free"),
+            new StubClient("r1", notReadyAttempts: 0, pdfBytes),
+            credentials,
+            NoDelay);
 
         var outcome = await sut.ValidateAsync(_file, CancellationToken.None);
 
         Assert.False(outcome.PreflightBlocked);
-        Assert.Single(outcome.Rows);
-        Assert.Equal(1, outcome.Summary.Error);
+        Assert.Equal("r1", outcome.ReportId);
+        Assert.Equal(pdfBytes, outcome.PdfBytes);
+        Assert.True(outcome.IsRedacted);
+    }
+
+    [Fact]
+    public async Task Validate_ReportNotReadyWithinBackoff_EventuallySucceeds()
+    {
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        var pdfBytes = new byte[] { 9 };
+        var sut = new ValidationOrchestrator(
+            new StubPreflight(blocking: false),
+            new StubAuthClient(),
+            new StubClient("r1", notReadyAttempts: 3, pdfBytes),
+            credentials,
+            NoDelay);
+
+        var outcome = await sut.ValidateAsync(_file, CancellationToken.None);
+
+        Assert.Equal(pdfBytes, outcome.PdfBytes);
+    }
+
+    [Fact]
+    public async Task Validate_ReportNeverReady_ReturnsOutcomeWithoutPdf()
+    {
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        var sut = new ValidationOrchestrator(
+            new StubPreflight(blocking: false),
+            new StubAuthClient(),
+            new StubClient("r1", notReadyAttempts: 100, null),
+            credentials,
+            NoDelay);
+
+        var outcome = await sut.ValidateAsync(_file, CancellationToken.None);
+
+        Assert.Equal("r1", outcome.ReportId);
+        Assert.Null(outcome.PdfBytes);
+    }
+
+    [Fact]
+    public async Task Validate_401OnValidate_RelogsInOnceAndRetries()
+    {
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        var authClient = new StubAuthClient();
+        var client = new FlakyOnceClient("r1", new byte[] { 1 });
+        var sut = new ValidationOrchestrator(
+            new StubPreflight(blocking: false), authClient, client, credentials, NoDelay);
+
+        var outcome = await sut.ValidateAsync(_file, CancellationToken.None);
+
+        Assert.Equal("r1", outcome.ReportId);
+        Assert.Equal(2, authClient.LoginCallCount); // initial login + relogin after 401
     }
 }

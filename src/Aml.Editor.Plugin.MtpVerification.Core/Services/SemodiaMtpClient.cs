@@ -17,8 +17,7 @@ public sealed class SemodiaMtpClient : ISemodiaMtpClient
 
     public SemodiaMtpClient(HttpClient http) => _http = http;
 
-    public async Task<ValidationResultDto> ValidateAsync(
-        Stream container, string fileName, string apiKey, CancellationToken ct)
+    public async Task<string> ValidateAsync(Stream container, string fileName, string jwt, CancellationToken ct)
     {
         using var form = new MultipartFormDataContent();
         var fileContent = new StreamContent(container);
@@ -29,34 +28,39 @@ public sealed class SemodiaMtpClient : ISemodiaMtpClient
         {
             Content = form
         };
-        request.Headers.Add("x-api-key", apiKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
 
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         ThrowForStatus(response.StatusCode);
 
         var body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        var dto = await JsonSerializer.DeserializeAsync<ValidationResultDto>(body, JsonOptions, ct)
+        var dto = await JsonSerializer.DeserializeAsync<ValidateResponseDto>(body, JsonOptions, ct)
                   .ConfigureAwait(false);
-        return dto ?? throw new RemoteValidationException("Validator returned an empty response.");
+        if (string.IsNullOrEmpty(dto?.ReportId))
+            throw new RemoteValidationException("Validator returned an empty response.");
+        return dto.ReportId;
     }
 
-    public async Task<bool> VerifyKeyAsync(string apiKey, CancellationToken ct)
+    public async Task<byte[]> ExportReportAsync(string reportId, string jwt, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "Ping/key");
-        request.Headers.Add("x-api-key", apiKey);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"MtpValidator/report/{reportId}/export?format=pdf");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.Unauthorized) return false;
-        return response.IsSuccessStatusCode;
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new ReportNotReadyException(reportId);
+        ThrowForStatus(response.StatusCode);
+
+        return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
     }
 
     private static void ThrowForStatus(HttpStatusCode status)
     {
         switch ((int)status)
         {
-            case 200: return;
-            case 401: throw new AuthenticationException("Invalid or missing API key.");
-            case 402: throw new ValidationTokenException("Insufficient validation tokens.");
             case >= 200 and < 300: return;
+            case 401: throw new AuthenticationException("Session expired or not signed in.");
+            case 402: throw new ValidationTokenException("Insufficient validation tokens.");
             default: throw new RemoteValidationException($"Validator returned HTTP {(int)status}.");
         }
     }

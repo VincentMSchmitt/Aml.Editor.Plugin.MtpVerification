@@ -11,29 +11,28 @@ public class SemodiaMtpClientTests
     private static HttpClient Client(MockHttpMessageHandler h)
     {
         var c = h.ToHttpClient();
-        c.BaseAddress = new Uri("https://api.mtp.semodia.com/v2/");
+        c.BaseAddress = new Uri("https://api.platform.semodia.com/v1/");
         return c;
     }
 
     private static MemoryStream FakeContainer() => new(Encoding.ASCII.GetBytes("PKfake"));
 
     [Fact]
-    public async Task ValidateAsync_Success_DeserializesReportAndSendsKeyAndField()
+    public async Task ValidateAsync_Success_ReturnsReportIdAndSendsBearerAndField()
     {
-        var json = File.ReadAllText("Fixtures/validation_response.json");
         var handler = new MockHttpMessageHandler();
-        handler.When(HttpMethod.Post, "https://api.mtp.semodia.com/v2/MtpValidator/validate")
-               .With(req => req.Headers.Contains("x-api-key")
+        handler.When(HttpMethod.Post, "https://api.platform.semodia.com/v1/MtpValidator/validate")
+               .With(req => req.Headers.Authorization != null
+                            && req.Headers.Authorization.Scheme == "Bearer"
+                            && req.Headers.Authorization.Parameter == "test-jwt"
                             && req.Content is MultipartFormDataContent mp
                             && mp.Any(p => p.Headers.ContentDisposition?.Name?.Trim('"') == "mtpUpload"))
-               .Respond("application/json", json);
+               .Respond("application/json", "{ \"reportID\": \"11111111-2222-3333-4444-555555555555\" }");
 
         var sut = new SemodiaMtpClient(Client(handler));
-        var result = await sut.ValidateAsync(FakeContainer(), "m.mtp", "test-key", CancellationToken.None);
+        var reportId = await sut.ValidateAsync(FakeContainer(), "m.mtp", "test-jwt", CancellationToken.None);
 
-        Assert.Equal("11111111-2222-3333-4444-555555555555", result.ReportId);
-        Assert.Equal(2, result.DetectedViolations!.Count);
-        Assert.Equal("MTP-001", result.DetectedViolations![0].RuleId);
+        Assert.Equal("11111111-2222-3333-4444-555555555555", reportId);
     }
 
     [Fact]
@@ -43,7 +42,7 @@ public class SemodiaMtpClientTests
         handler.When(HttpMethod.Post, "*MtpValidator/validate").Respond(HttpStatusCode.Unauthorized);
         var sut = new SemodiaMtpClient(Client(handler));
         await Assert.ThrowsAsync<AuthenticationException>(
-            () => sut.ValidateAsync(FakeContainer(), "m.mtp", "bad", CancellationToken.None));
+            () => sut.ValidateAsync(FakeContainer(), "m.mtp", "bad-jwt", CancellationToken.None));
     }
 
     [Fact]
@@ -53,7 +52,7 @@ public class SemodiaMtpClientTests
         handler.When(HttpMethod.Post, "*MtpValidator/validate").Respond((HttpStatusCode)402);
         var sut = new SemodiaMtpClient(Client(handler));
         await Assert.ThrowsAsync<ValidationTokenException>(
-            () => sut.ValidateAsync(FakeContainer(), "m.mtp", "k", CancellationToken.None));
+            () => sut.ValidateAsync(FakeContainer(), "m.mtp", "jwt", CancellationToken.None));
     }
 
     [Fact]
@@ -63,18 +62,41 @@ public class SemodiaMtpClientTests
         handler.When(HttpMethod.Post, "*MtpValidator/validate").Respond(HttpStatusCode.InternalServerError);
         var sut = new SemodiaMtpClient(Client(handler));
         await Assert.ThrowsAsync<RemoteValidationException>(
-            () => sut.ValidateAsync(FakeContainer(), "m.mtp", "k", CancellationToken.None));
+            () => sut.ValidateAsync(FakeContainer(), "m.mtp", "jwt", CancellationToken.None));
     }
 
     [Fact]
-    public async Task VerifyKeyAsync_200_ReturnsTrue_401_ReturnsFalse()
+    public async Task ExportReportAsync_Success_ReturnsPdfBytes()
     {
-        var ok = new MockHttpMessageHandler();
-        ok.When(HttpMethod.Get, "*Ping/key").Respond(HttpStatusCode.OK);
-        Assert.True(await new SemodiaMtpClient(Client(ok)).VerifyKeyAsync("k", CancellationToken.None));
+        var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Get, "*MtpValidator/report/r1/export*")
+               .With(req => req.Headers.Authorization != null && req.Headers.Authorization.Parameter == "test-jwt")
+               .Respond("application/pdf", new MemoryStream(Encoding.ASCII.GetBytes("%PDF-fake")));
 
-        var bad = new MockHttpMessageHandler();
-        bad.When(HttpMethod.Get, "*Ping/key").Respond(HttpStatusCode.Unauthorized);
-        Assert.False(await new SemodiaMtpClient(Client(bad)).VerifyKeyAsync("k", CancellationToken.None));
+        var sut = new SemodiaMtpClient(Client(handler));
+        var bytes = await sut.ExportReportAsync("r1", "test-jwt", CancellationToken.None);
+
+        Assert.Equal("%PDF-fake", Encoding.ASCII.GetString(bytes));
+    }
+
+    [Fact]
+    public async Task ExportReportAsync_404_ThrowsReportNotReady()
+    {
+        var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Get, "*MtpValidator/report/r1/export*").Respond(HttpStatusCode.NotFound);
+        var sut = new SemodiaMtpClient(Client(handler));
+        var ex = await Assert.ThrowsAsync<ReportNotReadyException>(
+            () => sut.ExportReportAsync("r1", "jwt", CancellationToken.None));
+        Assert.Equal("r1", ex.ReportId);
+    }
+
+    [Fact]
+    public async Task ExportReportAsync_401_ThrowsAuthentication()
+    {
+        var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Get, "*MtpValidator/report/r1/export*").Respond(HttpStatusCode.Unauthorized);
+        var sut = new SemodiaMtpClient(Client(handler));
+        await Assert.ThrowsAsync<AuthenticationException>(
+            () => sut.ExportReportAsync("r1", "jwt", CancellationToken.None));
     }
 }

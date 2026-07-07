@@ -5,8 +5,9 @@ namespace Aml.Editor.Plugin.MtpVerification.Core.Services;
 public sealed record ValidationOutcome(
     bool PreflightBlocked,
     IReadOnlyList<Diagnostic> Diagnostics,
-    IReadOnlyList<ViolationRow> Rows,
-    ValidationSummary Summary);
+    string? ReportId,
+    byte[]? PdfBytes,
+    bool IsRedacted);
 
 public interface IValidationOrchestrator
 {

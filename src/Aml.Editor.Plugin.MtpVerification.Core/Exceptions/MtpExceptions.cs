@@ -24,3 +24,11 @@ public class RemoteValidationException : Exception
 {
     public RemoteValidationException(string message) : base(message) { }
 }
+
+public class ReportNotReadyException : Exception
+{
+    public string ReportId { get; }
+
+    public ReportNotReadyException(string reportId) : base($"Report {reportId} is not ready yet.")
+        => ReportId = reportId;
+}
