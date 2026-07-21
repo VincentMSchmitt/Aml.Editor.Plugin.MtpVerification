@@ -13,6 +13,7 @@ public sealed class ValidationOrchestrator : IValidationOrchestrator
     private readonly Func<int, CancellationToken, Task> _delay;
 
     private string? _cachedJwt;
+    private bool? _cachedIsRedacted;
 
     public ValidationOrchestrator(
         ILocalPreflightValidator preflight,
@@ -69,15 +70,25 @@ public sealed class ValidationOrchestrator : IValidationOrchestrator
 
     private async Task<bool> TryIsRedactedAsync(CancellationToken ct)
     {
+        // Plan/redaction status is a property of the logged-in account, not of a single
+        // validation run — fetch it once per JWT session and reuse it thereafter.
+        if (_cachedIsRedacted is { } cached) return cached;
+
         try
         {
             var planName = await WithAuthRetryAsync(
                 jwt => _authClient.GetPlanNameAsync(jwt, ct), ct).ConfigureAwait(false);
-            return planName.Contains("free", StringComparison.OrdinalIgnoreCase);
+            var isRedacted = planName.Contains("free", StringComparison.OrdinalIgnoreCase);
+            _cachedIsRedacted = isRedacted;
+            return isRedacted;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return false; // best-effort — a plan-name lookup failure must not block validation
+            // best-effort — a plan-name lookup failure must not block validation.
+            // Deliberately leave _cachedIsRedacted unset so the next ValidateAsync call
+            // (within the same JWT session) retries the lookup instead of treating this
+            // transient failure as a confirmed "not redacted" for the rest of the session.
+            return false;
         }
     }
 
@@ -103,6 +114,7 @@ public sealed class ValidationOrchestrator : IValidationOrchestrator
         catch (AuthenticationException)
         {
             _cachedJwt = null;
+            _cachedIsRedacted = null; // new session — re-derive plan/redaction status
             var retryJwt = await EnsureTokenAsync(ct).ConfigureAwait(false);
             return await action(retryJwt).ConfigureAwait(false);
         }

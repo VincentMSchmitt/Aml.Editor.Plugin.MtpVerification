@@ -18,8 +18,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Aml.Editor.Plugin.MtpVerification.Core\Aml.Editor.Plugin.MtpVerification.Core.csproj" />
+    <ProjectReference Include="..\Aml.Editor.Plugin.MtpVerification.Core\Aml.Editor.Plugin.MtpVerification.Core.csproj" PrivateAssets="All" />
   </ItemGroup>
+
+  <!-- Core is a private implementation library, never published as its own NuGet package —
+       bundle its DLL into this package's lib folder instead of letting pack emit an
+       unresolvable nuspec dependency on it. -->
+  <PropertyGroup>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage</TargetsForTfmSpecificBuildOutput>
+  </PropertyGroup>
+  <Target Name="CopyProjectReferencesToPackage" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths->WithMetadataValue('ReferenceSourceTarget', 'ProjectReference'))" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />

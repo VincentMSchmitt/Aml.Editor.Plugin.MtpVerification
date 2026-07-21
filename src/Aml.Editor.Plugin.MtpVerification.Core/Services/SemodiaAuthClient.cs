@@ -28,13 +28,13 @@ public sealed class SemodiaAuthClient : ISemodiaAuthClient
         };
 
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        ThrowForStatus(response.StatusCode, "Login");
+        await ThrowForStatus(response, "Login", ct).ConfigureAwait(false);
 
         var body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        var jwt = await JsonSerializer.DeserializeAsync<string>(body, JsonOptions, ct).ConfigureAwait(false);
-        if (string.IsNullOrEmpty(jwt))
+        var dto = await JsonSerializer.DeserializeAsync<LoginResponseDto>(body, JsonOptions, ct).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(dto?.Token))
             throw new RemoteValidationException("Login returned an empty token.");
-        return jwt;
+        return dto.Token;
     }
 
     public async Task<string> GetPlanNameAsync(string jwt, CancellationToken ct)
@@ -43,7 +43,14 @@ public sealed class SemodiaAuthClient : ISemodiaAuthClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
 
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        ThrowForStatus(response.StatusCode, "Plan lookup");
+        try
+        {
+            await ThrowForStatus(response, "Plan lookup", ct).ConfigureAwait(false);
+        }
+        catch (AuthenticationException ex)
+        {
+            throw new AuthenticationException($"{ex.Message} | JWT payload: {DecodeJwtPayload(jwt)}");
+        }
 
         var body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         var dto = await JsonSerializer.DeserializeAsync<PlanNameDto>(body, JsonOptions, ct).ConfigureAwait(false);
@@ -52,13 +59,38 @@ public sealed class SemodiaAuthClient : ISemodiaAuthClient
         return dto.Name;
     }
 
-    private static void ThrowForStatus(HttpStatusCode status, string action)
+    private static async Task ThrowForStatus(HttpResponseMessage response, string action, CancellationToken ct)
     {
+        var status = response.StatusCode;
+        if ((int)status is >= 200 and < 300) return;
+
+        var raw = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        var detail = raw[..Math.Min(raw.Length, 300)];
+
         switch ((int)status)
         {
-            case >= 200 and < 300: return;
-            case 401: throw new AuthenticationException("Invalid email or password.");
-            default: throw new RemoteValidationException($"{action} failed: HTTP {(int)status}.");
+            case 401: throw new AuthenticationException($"{action} failed: unauthorized. Server said: {detail}");
+            default: throw new RemoteValidationException($"{action} failed: HTTP {(int)status}. {detail}");
+        }
+    }
+
+    private static string DecodeJwtPayload(string jwt)
+    {
+        try
+        {
+            var parts = jwt.Split('.');
+            if (parts.Length < 2) return "(not a JWT)";
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            switch (payload.Length % 4)
+            {
+                case 2: payload += "=="; break;
+                case 3: payload += "="; break;
+            }
+            return Encoding.UTF8.GetString(Convert.FromBase64String(payload));
+        }
+        catch (Exception ex)
+        {
+            return $"(failed to decode: {ex.Message})";
         }
     }
 }

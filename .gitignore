@@ -6,3 +6,6 @@ obj/
 *.nupkg
 apikey.bin
 .idea/
+Plugin Generator/
+*.DotSettings
+.claude/worktrees/

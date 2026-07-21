@@ -11,7 +11,7 @@ public class SemodiaMtpClientTests
     private static HttpClient Client(MockHttpMessageHandler h)
     {
         var c = h.ToHttpClient();
-        c.BaseAddress = new Uri("https://api.platform.semodia.com/v1/");
+        c.BaseAddress = new Uri("https://api.mtp.semodia.com/v1/");
         return c;
     }
 
@@ -21,7 +21,7 @@ public class SemodiaMtpClientTests
     public async Task ValidateAsync_Success_ReturnsReportIdAndSendsBearerAndField()
     {
         var handler = new MockHttpMessageHandler();
-        handler.When(HttpMethod.Post, "https://api.platform.semodia.com/v1/MtpValidator/validate")
+        handler.When(HttpMethod.Post, "https://api.mtp.semodia.com/v1/MtpValidator/validate")
                .With(req => req.Headers.Authorization != null
                             && req.Headers.Authorization.Scheme == "Bearer"
                             && req.Headers.Authorization.Parameter == "test-jwt"

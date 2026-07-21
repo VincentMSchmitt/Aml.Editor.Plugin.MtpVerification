@@ -10,7 +10,7 @@ public class SemodiaAuthClientTests
     private static HttpClient Client(MockHttpMessageHandler h)
     {
         var c = h.ToHttpClient();
-        c.BaseAddress = new Uri("https://api.platform.semodia.com/v1/");
+        c.BaseAddress = new Uri("https://api.mtp.semodia.com/v1/");
         return c;
     }
 
@@ -18,8 +18,8 @@ public class SemodiaAuthClientTests
     public async Task LoginAsync_Success_ReturnsJwtFromBareStringBody()
     {
         var handler = new MockHttpMessageHandler();
-        handler.When(HttpMethod.Get, "https://api.platform.semodia.com/v1/userManagement/user/token")
-               .Respond("application/json", "\"eyJhbGciOiJIUzI1NiJ9.fake.token\"");
+        handler.When(HttpMethod.Get, "https://api.mtp.semodia.com/v1/userManagement/user/token")
+               .Respond("application/json", "{ \"emailConfirmed\": true, \"token\": \"eyJhbGciOiJIUzI1NiJ9.fake.token\" }");
 
         var sut = new SemodiaAuthClient(Client(handler));
         var jwt = await sut.LoginAsync("customer@example.com", "user-password", CancellationToken.None);

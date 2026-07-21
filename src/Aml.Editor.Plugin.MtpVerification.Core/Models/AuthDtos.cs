@@ -12,3 +12,9 @@ public sealed class PlanNameDto
 {
     [JsonPropertyName("name")] public string? Name { get; set; }
 }
+
+public sealed class LoginResponseDto
+{
+    [JsonPropertyName("token")] public string? Token { get; set; }
+    [JsonPropertyName("emailConfirmed")] public bool EmailConfirmed { get; set; }
+}

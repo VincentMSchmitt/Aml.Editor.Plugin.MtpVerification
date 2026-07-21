@@ -2,33 +2,35 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using Aml.Editor.Plugin.MtpVerification.Core.Models;
 using Aml.Editor.Plugin.MtpVerification.Core.Services;
 
 namespace Aml.Editor.Plugin.MtpVerification;
 
-public sealed class DpapiSecretStore : ISecretStore
+public sealed class DpapiCredentialStore : ICredentialStore
 {
-    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Aml.Editor.Plugin.MtpVerification.v1");
+    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Aml.Editor.Plugin.MtpVerification.v2");
 
     private readonly string _path;
 
-    public DpapiSecretStore()
+    public DpapiCredentialStore()
     {
         var dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Aml.Editor.Plugin.MtpVerification");
         Directory.CreateDirectory(dir);
-        _path = Path.Combine(dir, "apikey.bin");
+        _path = Path.Combine(dir, "credentials.bin");
     }
 
-    public string? GetApiKey()
+    public Credentials? GetCredentials()
     {
         if (!File.Exists(_path)) return null;
         try
         {
             var protectedBytes = File.ReadAllBytes(_path);
             var plain = ProtectedData.Unprotect(protectedBytes, Entropy, DataProtectionScope.CurrentUser);
-            return Encoding.UTF8.GetString(plain);
+            return JsonSerializer.Deserialize<Credentials>(Encoding.UTF8.GetString(plain));
         }
         catch (CryptographicException)
         {
@@ -36,9 +38,9 @@ public sealed class DpapiSecretStore : ISecretStore
         }
     }
 
-    public void SetApiKey(string apiKey)
+    public void SetCredentials(Credentials credentials)
     {
-        var plain = Encoding.UTF8.GetBytes(apiKey);
+        var plain = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(credentials));
         var protectedBytes = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
         File.WriteAllBytes(_path, protectedBytes);
     }

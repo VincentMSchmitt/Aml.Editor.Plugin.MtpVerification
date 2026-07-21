@@ -1,6 +1,8 @@
 using System;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,9 +16,10 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
 {
     private readonly IMtpContainerReader _reader;
     private readonly IValidationOrchestrator _orchestrator;
-    private readonly ISecretStore _secrets;
-    private readonly ISemodiaMtpClient _client;
+    private readonly ICredentialStore _credentials;
+    private readonly ISemodiaAuthClient _authClient;
     private readonly Func<string?> _pickContainer;
+    private readonly Func<string, string?> _openInEditor;
 
     private string? _containerPath;
     private string _statusText = "Open an MTP container to begin.";
@@ -27,22 +30,23 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
     public MtpVerificationViewModel(
         IMtpContainerReader reader,
         IValidationOrchestrator orchestrator,
-        ISecretStore secrets,
-        ISemodiaMtpClient client,
-        Func<string?> pickContainer)
+        ICredentialStore credentials,
+        ISemodiaAuthClient authClient,
+        Func<string?> pickContainer,
+        Func<string, string?> openInEditor)
     {
         _reader = reader;
         _orchestrator = orchestrator;
-        _secrets = secrets;
-        _client = client;
+        _credentials = credentials;
+        _authClient = authClient;
         _pickContainer = pickContainer;
+        _openInEditor = openInEditor;
 
         OpenCommand = new RelayCommand(Open);
         ValidateCommand = new AsyncRelayCommand(ValidateAsync, () => HasContainer);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy);
     }
 
-    public ObservableCollection<ViolationRow> Violations { get; } = new();
     public RelayCommand OpenCommand { get; }
     public AsyncRelayCommand ValidateCommand { get; }
     public RelayCommand CancelCommand { get; }
@@ -67,8 +71,22 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
             var ctx = _reader.Read(path);
             _containerPath = path;
             ContextLine = $"{ctx.ModuleName ?? "(unknown module)"} · CAEX {ctx.CaexVersion} · {ctx.AspectCount} aspects";
-            StatusText = "Container loaded. Click Validate.";
-            Violations.Clear();
+
+            string? editorError;
+            try
+            {
+                var amlPath = _reader.ExtractEmbeddedAml(path);
+                editorError = _openInEditor(amlPath);
+            }
+            catch (Exception ex)
+            {
+                editorError = ex.Message;
+            }
+
+            StatusText = editorError is null
+                ? "Container loaded. Click Validate."
+                : $"Container loaded. Click Validate. (Editor: {editorError})";
+
             ValidateCommand.RaiseCanExecuteChanged();
         }
         catch (ContainerFormatException ex)
@@ -77,20 +95,21 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
         }
     }
 
-    public void SaveKey(string apiKey)
+    public void SaveCredentials(string email, string password)
     {
-        _secrets.SetApiKey(apiKey);
-        _ = VerifyKeyAsync(apiKey);
+        _credentials.SetCredentials(new Credentials(email, password));
+        _ = VerifyLoginAsync(email, password);
     }
 
-    private async Task VerifyKeyAsync(string apiKey)
+    private async Task VerifyLoginAsync(string email, string password)
     {
         try
         {
-            var ok = await _client.VerifyKeyAsync(apiKey, CancellationToken.None);
-            StatusText = ok ? "API key verified." : "API key rejected by server.";
+            var jwt = await _authClient.LoginAsync(email, password, CancellationToken.None);
+            var plan = await _authClient.GetPlanNameAsync(jwt, CancellationToken.None);
+            StatusText = $"Signed in — {plan} plan.";
         }
-        catch (Exception ex) { StatusText = $"Key check failed: {ex.Message}"; }
+        catch (Exception ex) { StatusText = $"Sign-in failed: {ex.Message}"; }
     }
 
     private async Task ValidateAsync()
@@ -98,7 +117,6 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
         if (_containerPath is null) return;
         _cts = new CancellationTokenSource();
         IsBusy = true;
-        Violations.Clear();
         StatusText = "Running preflight and validating…";
         try
         {
@@ -109,11 +127,20 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
                     outcome.Diagnostics.Where(d => d.Blocking).Select(d => d.Message));
                 return;
             }
-            foreach (var row in outcome.Rows) Violations.Add(row);
-            var s = outcome.Summary;
-            StatusText = s.Total == 0
-                ? "Validation passed — no violations."
-                : $"{s.Total} findings — {s.Critical} critical, {s.Error} error, {s.Warning} warning.";
+
+            if (outcome.PdfBytes is null)
+            {
+                StatusText = $"Report {outcome.ReportId} submitted but not ready yet — click Validate again shortly.";
+                return;
+            }
+
+            var path = Path.Combine(Path.GetTempPath(), $"mtp-report-{outcome.ReportId}.pdf");
+            await File.WriteAllBytesAsync(path, outcome.PdfBytes, _cts.Token);
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+
+            StatusText = outcome.IsRedacted
+                ? $"Report saved to: {path} (redacted — free plan)."
+                : $"Report saved to: {path}";
         }
         catch (OperationCanceledException) { StatusText = "Validation cancelled."; }
         catch (AuthenticationException ex) { StatusText = ex.Message; }

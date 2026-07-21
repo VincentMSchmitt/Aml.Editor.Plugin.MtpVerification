@@ -10,12 +10,7 @@ public sealed class MtpContainerReader : IMtpContainerReader
     public MtpContext Read(string containerPath)
     {
         using var zip = ZipFile.OpenRead(containerPath);
-
-        var amlEntry = zip.Entries
-            .Where(e => e.FullName.EndsWith(".aml", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(e => e.Name.Contains("manifest", StringComparison.OrdinalIgnoreCase))
-            .FirstOrDefault()
-            ?? throw new ContainerFormatException("No .aml entry found in the MTP container.");
+        var amlEntry = FindAmlEntry(zip);
 
         CAEXDocument doc;
         try
@@ -44,5 +39,27 @@ public sealed class MtpContainerReader : IMtpContainerReader
             MtpVersion: null,
             CaexVersion: caexVersion,
             AspectCount: aspectCount);
+    }
+
+    public string ExtractEmbeddedAml(string containerPath)
+    {
+        using var zip = ZipFile.OpenRead(containerPath);
+        var amlEntry = FindAmlEntry(zip);
+
+        var tempPath = Path.Combine(Path.GetTempPath(), $"mtp-aml-{Guid.NewGuid():N}.aml");
+        using var entryStream = amlEntry.Open();
+        using var fileStream = File.Create(tempPath);
+        entryStream.CopyTo(fileStream);
+
+        return tempPath;
+    }
+
+    private static ZipArchiveEntry FindAmlEntry(ZipArchive zip)
+    {
+        return zip.Entries
+            .Where(e => e.FullName.EndsWith(".aml", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(e => e.Name.Contains("manifest", StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault()
+            ?? throw new ContainerFormatException("No .aml entry found in the MTP container.");
     }
 }

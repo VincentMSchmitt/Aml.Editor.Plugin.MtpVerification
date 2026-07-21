@@ -98,7 +98,11 @@ dotnet build
 dotnet pack   # produces .nupkg for distribution
 ```
 
-Testing uses the **AmlEditorPlugInSandbox** — a lightweight WPF host that mimics the AML Editor. Add your build output folder as a plugin source in Sandbox → Plugin Manager → Settings, then install and test without touching the real AML Editor installation.
+Testing uses the **AmlEditorPlugInSandbox** — a lightweight WPF host that mimics the AML Editor, without touching the real AML Editor installation.
+
+- **Lives outside this repo:** a local clone of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) at `C:\Dev\SemodiaPlugin\AMLEditorPlugin`. The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` (run it directly, or open `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox.sln` in VS 2022 to rebuild).
+- Keep it separate from this repo — it's third-party SDK/example code with its own git history, reusable across other AML plugins.
+- **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick the plugin's `bin\Debug` output folder and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu; if it doesn't auto-dock, activate it from there.
 
 ## Installing the Plugin
 

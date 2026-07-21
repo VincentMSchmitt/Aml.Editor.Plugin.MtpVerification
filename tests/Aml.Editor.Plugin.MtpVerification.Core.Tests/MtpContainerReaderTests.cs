@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
 using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Engine.CAEX;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests;
 
@@ -57,5 +58,26 @@ public class MtpContainerReaderTests : IDisposable
     {
         Assert.Throws<ContainerFormatException>(
             () => new MtpContainerReader().Read(BuildMtp("<not-caex></nope>")));
+    }
+
+    [Fact]
+    public void ExtractEmbeddedAml_ValidContainer_WritesReadableAmlFile()
+    {
+        var extractedPath = new MtpContainerReader().ExtractEmbeddedAml(BuildMtp(MinimalAml));
+
+        Assert.True(File.Exists(extractedPath));
+        Assert.EndsWith(".aml", extractedPath);
+
+        var doc = CAEXDocument.LoadFromFile(extractedPath);
+        Assert.Equal("TestModule", doc.CAEXFile?.InstanceHierarchy?.FirstOrDefault()?.Name);
+    }
+
+    [Fact]
+    public void ExtractEmbeddedAml_NoAmlEntry_Throws()
+    {
+        var path = Path.Combine(_dir, "noaml2.mtp");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            zip.CreateEntry("readme.txt");
+        Assert.Throws<ContainerFormatException>(() => new MtpContainerReader().ExtractEmbeddedAml(path));
     }
 }

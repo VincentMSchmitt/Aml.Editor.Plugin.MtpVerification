@@ -21,10 +21,12 @@ public class ValidationOrchestratorTests : IDisposable
         });
     }
 
-    private sealed class StubAuthClient(string planName = "Personal Pro", int failLoginTimes = 0) : ISemodiaAuthClient
+    private sealed class StubAuthClient(string planName = "Personal Pro", int failLoginTimes = 0, int failPlanNameTimes = 0) : ISemodiaAuthClient
     {
         private int _loginAttempts;
+        private int _planNameAttempts;
         public int LoginCallCount { get; private set; }
+        public int GetPlanNameCallCount { get; private set; }
 
         public Task<string> LoginAsync(string email, string password, CancellationToken ct)
         {
@@ -35,7 +37,14 @@ public class ValidationOrchestratorTests : IDisposable
             return Task.FromResult($"jwt-{_loginAttempts}");
         }
 
-        public Task<string> GetPlanNameAsync(string jwt, CancellationToken ct) => Task.FromResult(planName);
+        public Task<string> GetPlanNameAsync(string jwt, CancellationToken ct)
+        {
+            GetPlanNameCallCount++;
+            _planNameAttempts++;
+            if (_planNameAttempts <= failPlanNameTimes)
+                throw new InvalidOperationException("transient plan-name lookup failure");
+            return Task.FromResult(planName);
+        }
     }
 
     private sealed class StubClient(string reportId, int notReadyAttempts, byte[]? pdf) : ISemodiaMtpClient
@@ -170,5 +179,72 @@ public class ValidationOrchestratorTests : IDisposable
 
         Assert.Equal("r1", outcome.ReportId);
         Assert.Equal(2, authClient.LoginCallCount); // initial login + relogin after 401
+    }
+
+    [Fact]
+    public async Task Validate_CalledTwice_CachesPlanNameLookupWithinSameJwtSession()
+    {
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        var authClient = new StubAuthClient(planName: "Personal Free");
+        var sut = new ValidationOrchestrator(
+            new StubPreflight(blocking: false),
+            authClient,
+            new StubClient("r1", 0, new byte[] { 1 }),
+            credentials,
+            NoDelay);
+
+        var outcome1 = await sut.ValidateAsync(_file, CancellationToken.None);
+        var outcome2 = await sut.ValidateAsync(_file, CancellationToken.None);
+
+        Assert.True(outcome1.IsRedacted);
+        Assert.True(outcome2.IsRedacted);
+        Assert.Equal(1, authClient.GetPlanNameCallCount); // fetched once per session, not per call
+    }
+
+    [Fact]
+    public async Task Validate_PlanNameLookupFailsFirstTime_RetriedOnNextValidateCall()
+    {
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        // First GetPlanNameAsync call throws (transient failure); second succeeds.
+        var authClient = new StubAuthClient(planName: "Personal Free", failPlanNameTimes: 1);
+        var sut = new ValidationOrchestrator(
+            new StubPreflight(blocking: false),
+            authClient,
+            new StubClient("r1", 0, new byte[] { 1 }),
+            credentials,
+            NoDelay);
+
+        var outcome1 = await sut.ValidateAsync(_file, CancellationToken.None);
+        var outcome2 = await sut.ValidateAsync(_file, CancellationToken.None);
+
+        Assert.False(outcome1.IsRedacted); // best-effort fallback on failure — not cached
+        Assert.True(outcome2.IsRedacted);  // retried and succeeded on the next call
+        Assert.Equal(2, authClient.GetPlanNameCallCount);
+    }
+
+    [Fact]
+    public async Task Validate_401TriggersRelogin_ClearsCachedRedactionForNewSession()
+    {
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        var authClient = new StubAuthClient(planName: "Personal Free");
+        var client = new FlakyOnceClient("r1", new byte[] { 1 });
+        var sut = new ValidationOrchestrator(
+            new StubPreflight(blocking: false), authClient, client, credentials, NoDelay);
+
+        // First call: TryIsRedactedAsync caches IsRedacted=true, then FlakyOnceClient's
+        // 401 on the export/validate step triggers a relogin, which must clear the
+        // cached redaction status since it belongs to the (now-replaced) JWT session.
+        var outcome1 = await sut.ValidateAsync(_file, CancellationToken.None);
+        Assert.True(outcome1.IsRedacted);
+        Assert.Equal(1, authClient.GetPlanNameCallCount);
+
+        // Second call: because the relogin cleared the cache, the plan name is re-fetched
+        // rather than reusing a stale value from the previous JWT session.
+        var outcome2 = await sut.ValidateAsync(_file, CancellationToken.None);
+        Assert.True(outcome2.IsRedacted);
+        Assert.Equal(2, authClient.GetPlanNameCallCount); // re-fetched after cache was cleared by relogin
     }
 }
