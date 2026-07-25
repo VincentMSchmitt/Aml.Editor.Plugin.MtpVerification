@@ -29,6 +29,12 @@ public sealed class ValidationOrchestrator : IValidationOrchestrator
         _delay = delay ?? ((seconds, ct) => Task.Delay(TimeSpan.FromSeconds(seconds), ct));
     }
 
+    public void ResetSession()
+    {
+        _cachedJwt = null;
+        _cachedIsRedacted = null;
+    }
+
     public async Task<ValidationOutcome> ValidateAsync(string containerPath, CancellationToken ct)
     {
         var preflight = _preflight.Validate(containerPath);

@@ -12,4 +12,5 @@ public sealed record ValidationOutcome(
 public interface IValidationOrchestrator
 {
     Task<ValidationOutcome> ValidateAsync(string containerPath, CancellationToken ct);
+    void ResetSession();
 }

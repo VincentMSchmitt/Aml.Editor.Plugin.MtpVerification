@@ -11,6 +11,11 @@
 - [ ] Toggle dark/light theme → text and borders stay readable.
 - [ ] Settings → enter a valid Semodia account email + password → status shows "Signed in — <plan name> plan."
 - [ ] Settings → enter an invalid email/password → status shows "Sign-in failed: ..."
+- [ ] Sign in via Settings with a test email/password → close dialog → reopen Settings → both fields are pre-filled with the values just entered.
+- [ ] Fully restart the sandbox host → reopen Settings → still pre-filled (proves persistence via Credential Manager survives process restart, not just in-memory VM state).
+- [ ] Click "Clear / Sign out" → both fields empty immediately in the open dialog, button becomes disabled, status text shows "Signed out."; close and reopen Settings → still empty, button still disabled.
+- [ ] After Clear, pick a container and click Validate → fails with "No Semodia login configured. Open Settings to sign in." (proves both the stored credential and the in-memory cached JWT were cleared — this is the existing `AuthenticationException` message from `ValidationOrchestrator.EnsureTokenAsync`).
+- [ ] Confirm via Control Panel → Credential Manager → Windows Credentials that the `Aml.Editor.Plugin.MtpVerification` entry is gone after Clear, and reappears after signing in again.
 - [ ] Open MTP… → pick a real .mtp → context line shows module + CAEX + aspect count, and the embedded AML opens in the editor's own document view.
 - [ ] With an unsaved change in the currently-open editor document, Open MTP… on a different container → the host prompts to save; cancelling that prompt still leaves the plugin's context line/Validate flow intact (status line shows the "(Editor: cancelled)" suffix).
 - [ ] Validate → status cycles to "Running preflight and validating…", then either:

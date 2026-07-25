@@ -101,6 +101,15 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
         _ = VerifyLoginAsync(email, password);
     }
 
+    public Credentials? GetSavedCredentials() => _credentials.GetCredentials();
+
+    public void ClearCredentials()
+    {
+        _credentials.Clear();
+        _orchestrator.ResetSession();
+        StatusText = "Signed out.";
+    }
+
     private async Task VerifyLoginAsync(string email, string password)
     {
         try

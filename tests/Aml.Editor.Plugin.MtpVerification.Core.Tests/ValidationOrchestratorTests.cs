@@ -247,4 +247,26 @@ public class ValidationOrchestratorTests : IDisposable
         Assert.True(outcome2.IsRedacted);
         Assert.Equal(2, authClient.GetPlanNameCallCount); // re-fetched after cache was cleared by relogin
     }
+
+    [Fact]
+    public async Task ResetSession_ForcesReLoginOnNextValidate()
+    {
+        var credentials = new InMemoryCredentialStore();
+        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        var authClient = new StubAuthClient();
+        var sut = new ValidationOrchestrator(
+            new StubPreflight(blocking: false),
+            authClient,
+            new StubClient("r1", notReadyAttempts: 0, new byte[] { 1 }),
+            credentials,
+            NoDelay);
+
+        await sut.ValidateAsync(_file, CancellationToken.None);
+        Assert.Equal(1, authClient.LoginCallCount);
+
+        sut.ResetSession();
+        await sut.ValidateAsync(_file, CancellationToken.None);
+
+        Assert.Equal(2, authClient.LoginCallCount);
+    }
 }
