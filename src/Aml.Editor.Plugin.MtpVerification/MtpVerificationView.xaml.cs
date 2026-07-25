@@ -133,35 +133,7 @@ public partial class MtpVerificationView : PluginViewBase, ISupportsThemes, IEdi
 
     private void ShowAbout()
     {
-        var win = new Window
-        {
-            Title = "About MTP Verification",
-            Width = 420, Height = 260, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Window.GetWindow(this), ResizeMode = ResizeMode.NoResize
-        };
-        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(16) };
-        panel.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "About the AutomationML Editor MTP Verification Plugin",
-            FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
-        });
-        panel.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "This plugin provides tools to validate the currently open MTP/AML container against the Semodia MTP Platform.",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
-        });
-        panel.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "Version 1.0.2", Margin = new Thickness(0, 0, 0, 16)
-        });
-        panel.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "Design and implementation by", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4)
-        });
-        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = "Vincent Schmitt" });
-        panel.Children.Add(new System.Windows.Controls.TextBlock { Text = "Pforzheim University" });
-        win.Content = panel;
-        win.ShowDialog();
+        new AboutWindow { Owner = Window.GetWindow(this) }.ShowDialog();
     }
 
     public void OnThemeChanged(ApplicationTheme theme)

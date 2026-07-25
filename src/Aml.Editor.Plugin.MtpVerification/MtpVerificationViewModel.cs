@@ -97,7 +97,13 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
 
     public void SaveCredentials(string email, string password)
     {
-        _credentials.SetCredentials(new Credentials(email, password));
+        try
+        {
+            _credentials.SetCredentials(new Credentials(email, password));
+        }
+        catch (Exception ex) { StatusText = $"Could not save credentials: {ex.Message}"; return; }
+
+        _orchestrator.ResetSession();
         _ = VerifyLoginAsync(email, password);
     }
 
@@ -105,7 +111,12 @@ public sealed class MtpVerificationViewModel : INotifyPropertyChanged
 
     public void ClearCredentials()
     {
-        _credentials.Clear();
+        try
+        {
+            _credentials.Clear();
+        }
+        catch (Exception ex) { StatusText = $"Could not clear credentials: {ex.Message}"; return; }
+
         _orchestrator.ResetSession();
         StatusText = "Signed out.";
     }

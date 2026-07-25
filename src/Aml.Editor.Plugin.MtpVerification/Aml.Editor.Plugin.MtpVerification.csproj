@@ -9,7 +9,7 @@
     <AssemblyName>Aml.Editor.Plugin.MtpVerification</AssemblyName>
     <RootNamespace>Aml.Editor.Plugin.MtpVerification</RootNamespace>
     <PackageId>Aml.Editor.Plugin.MtpVerification</PackageId>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Title>MTP Verification - Semodia MTP Platform Plugin</Title>
     <PackageTags>AMLEditor; AMLEditorPlugin.Net; AutomationML; MTP</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

@@ -25,3 +25,11 @@
 - [ ] Click Validate then Cancel → status "Validation cancelled.", no exception.
 - [ ] Open a corrupt/non-zip file → friendly "Could not read container" message, editor stable.
 - [ ] Open a valid zip without an .aml → validation still attempts (preflight warns, non-blocking).
+- [ ] About command → window opens centred on the editor, blue MahApps title bar with plugin icon and minimize/maximize/close buttons, mint body, bold "About the Semodia MTP Verification Plugin" heading.
+- [ ] "Version 1.0.3" in the About window matches `<Version>` in `Aml.Editor.Plugin.MtpVerification.csproj`.
+- [ ] All About sections present in order: MTP explainer, Design and Implementation by / Supervisor (two columns), open source packages, AutomationML packages, API services, TERMS AND CONDITIONS, "Visit …" links, gray copyright lines.
+- [ ] Click a project-URL link and a `MIT` license link → each opens in the default browser; About window stays open, no Win32Exception dialog.
+- [ ] Toggle dark theme → the About title bar follows the theme; all body text stays dark on the mint background and readable (this is the failure mode already recorded above for the Settings dialog — check it explicitly). Also hover the CLOSE button and scroll the body: the button label stays readable (no near-black-on-dark-grey), and the scrollbar is not a dark bar on the mint background.
+- [ ] Resize About smaller → body scrolls, CLOSE button stays pinned bottom-right, no horizontal scrollbar.
+- [ ] Open About on a 1366×768 or 125%-scaled display → the whole window including the title bar is on-screen and the CLOSE button is reachable without resizing.
+- [ ] CLOSE button and the title bar's × both dismiss the window; the docked panel is still usable afterwards.
