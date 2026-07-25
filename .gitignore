@@ -9,3 +9,4 @@ apikey.bin
 Plugin Generator/
 *.DotSettings
 .claude/worktrees/
+docs/examples/

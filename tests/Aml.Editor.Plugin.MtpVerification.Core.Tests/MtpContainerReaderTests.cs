@@ -61,6 +61,15 @@ public class MtpContainerReaderTests : IDisposable
     }
 
     [Fact]
+    public void Read_NotAZipFile_Throws()
+    {
+        var path = Path.Combine(_dir, "corrupt.mtp");
+        File.WriteAllText(path, "this is not a zip archive");
+
+        Assert.Throws<ContainerFormatException>(() => new MtpContainerReader().Read(path));
+    }
+
+    [Fact]
     public void ExtractEmbeddedAml_ValidContainer_WritesReadableAmlFile()
     {
         var extractedPath = new MtpContainerReader().ExtractEmbeddedAml(BuildMtp(MinimalAml));
@@ -78,6 +87,15 @@ public class MtpContainerReaderTests : IDisposable
         var path = Path.Combine(_dir, "noaml2.mtp");
         using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
             zip.CreateEntry("readme.txt");
+        Assert.Throws<ContainerFormatException>(() => new MtpContainerReader().ExtractEmbeddedAml(path));
+    }
+
+    [Fact]
+    public void ExtractEmbeddedAml_NotAZipFile_Throws()
+    {
+        var path = Path.Combine(_dir, "corrupt2.mtp");
+        File.WriteAllText(path, "this is not a zip archive");
+
         Assert.Throws<ContainerFormatException>(() => new MtpContainerReader().ExtractEmbeddedAml(path));
     }
 }

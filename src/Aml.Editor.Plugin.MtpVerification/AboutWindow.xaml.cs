@@ -12,13 +12,13 @@ public partial class AboutWindow : MetroWindow
     {
         InitializeComponent();
 
-        // Clamp to the work area: on a 1366x768 laptop, or any 1080p display at Windows'
-        // default 125%/150% scaling, the XAML-declared Height="900" exceeds the work area.
-        // Since the window centres on a typically-maximized editor, the overflow splits
-        // top and bottom — the title bar goes off-screen above and the CLOSE footer below.
+        // Clamp to the work area. At the XAML-declared Height="600" this rarely fires, but
+        // it remains the only guard against an off-screen title bar on a heavily DPI-scaled
+        // display: the window centres on a typically-maximized editor, so any overflow
+        // splits top and bottom and takes the title bar with it.
         // The body ScrollViewer already handles any resulting body-content overflow.
         MaxHeight = SystemParameters.WorkArea.Height;
-        Height = Math.Min(900, SystemParameters.WorkArea.Height - 48);
+        Height = Math.Min(600, SystemParameters.WorkArea.Height - 48);
 
         ApplyHostTheme();
     }
@@ -27,7 +27,8 @@ public partial class AboutWindow : MetroWindow
     /// Pulls the host editor's current MahApps/ControlzEx theme into this window's own
     /// resources so the title bar chrome matches the editor, and so the MetroWindow
     /// template finds its theme resources even if the host has not registered them.
-    /// Only the chrome follows the theme — the body palette is deliberately static.
+    /// The body binds to the merged MahApps.Brushes.* keys via DynamicResource, so both
+    /// the chrome and the body follow the editor's light/dark theme.
     /// </summary>
     private void ApplyHostTheme()
     {

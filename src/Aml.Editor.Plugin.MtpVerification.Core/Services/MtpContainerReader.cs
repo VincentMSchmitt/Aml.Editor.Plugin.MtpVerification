@@ -9,7 +9,7 @@ public sealed class MtpContainerReader : IMtpContainerReader
 {
     public MtpContext Read(string containerPath)
     {
-        using var zip = ZipFile.OpenRead(containerPath);
+        using var zip = OpenZip(containerPath);
         var amlEntry = FindAmlEntry(zip);
 
         CAEXDocument doc;
@@ -43,7 +43,7 @@ public sealed class MtpContainerReader : IMtpContainerReader
 
     public string ExtractEmbeddedAml(string containerPath)
     {
-        using var zip = ZipFile.OpenRead(containerPath);
+        using var zip = OpenZip(containerPath);
         var amlEntry = FindAmlEntry(zip);
 
         var tempPath = Path.Combine(Path.GetTempPath(), $"mtp-aml-{Guid.NewGuid():N}.aml");
@@ -52,6 +52,18 @@ public sealed class MtpContainerReader : IMtpContainerReader
         entryStream.CopyTo(fileStream);
 
         return tempPath;
+    }
+
+    private static ZipArchive OpenZip(string containerPath)
+    {
+        try
+        {
+            return ZipFile.OpenRead(containerPath);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            throw new ContainerFormatException("The file is not a valid MTP/zip container.");
+        }
     }
 
     private static ZipArchiveEntry FindAmlEntry(ZipArchive zip)

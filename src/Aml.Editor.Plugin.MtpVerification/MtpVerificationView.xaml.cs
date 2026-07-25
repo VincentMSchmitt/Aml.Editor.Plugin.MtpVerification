@@ -73,62 +73,7 @@ public partial class MtpVerificationView : PluginViewBase, ISupportsThemes, IEdi
 
     private void OnSettingsClick(object sender, RoutedEventArgs e)
     {
-        var win = new Window
-        {
-            Title = "MTP Verification — Settings",
-            Width = 380, Height = 250, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = Window.GetWindow(this)
-        };
-        var emailBox = new System.Windows.Controls.TextBox { Margin = new Thickness(12, 4, 12, 4) };
-        var passwordBox = new System.Windows.Controls.PasswordBox { Margin = new Thickness(12, 4, 12, 4) };
-
-        var saved = _vm.GetSavedCredentials();
-        if (saved is not null)
-        {
-            emailBox.Text = saved.Email;
-            passwordBox.Password = saved.Password;
-        }
-
-        var ok = new System.Windows.Controls.Button
-        {
-            Content = "Sign in", Width = 80, Margin = new Thickness(12),
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        var clear = new System.Windows.Controls.Button
-        {
-            Content = "Clear / Sign out", Width = 110, Margin = new Thickness(12, 0, 12, 12),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            IsEnabled = saved is not null
-        };
-        var panel = new System.Windows.Controls.StackPanel();
-        panel.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "Semodia account email:", Margin = new Thickness(12, 12, 12, 0)
-        });
-        panel.Children.Add(emailBox);
-        panel.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "Password:", Margin = new Thickness(12, 8, 12, 0)
-        });
-        panel.Children.Add(passwordBox);
-        panel.Children.Add(ok);
-        panel.Children.Add(clear);
-        win.Content = panel;
-        ok.Click += (_, _) => { win.DialogResult = true; win.Close(); };
-        clear.Click += (_, _) =>
-        {
-            _vm.ClearCredentials();
-            emailBox.Text = string.Empty;
-            passwordBox.Password = string.Empty;
-            clear.IsEnabled = false;
-        };
-
-        if (win.ShowDialog() == true
-            && !string.IsNullOrWhiteSpace(emailBox.Text)
-            && !string.IsNullOrWhiteSpace(passwordBox.Password))
-        {
-            _vm.SaveCredentials(emailBox.Text.Trim(), passwordBox.Password.Trim());
-        }
+        new SettingsWindow(_vm) { Owner = Window.GetWindow(this) }.ShowDialog();
     }
 
     private void ShowAbout()
@@ -141,5 +86,6 @@ public partial class MtpVerificationView : PluginViewBase, ISupportsThemes, IEdi
         var appTheme = ControlzEx.Theming.ThemeManager.Current.DetectTheme(Application.Current);
         if (appTheme is null) return;
         ControlzEx.Theming.ThemeManager.Current.ChangeTheme(this, Resources, appTheme);
+        StatusBrushes.ApplyTo(Resources, appTheme);
     }
 }

@@ -2,7 +2,24 @@
     x:Class="Aml.Editor.Plugin.MtpVerification.MtpVerificationView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:contract="http://www.automationml.org/amlPlugin">
+    xmlns:contract="http://www.automationml.org/amlPlugin"
+    xmlns:local="clr-namespace:Aml.Editor.Plugin.MtpVerification">
+  <contract:PluginViewBase.Resources>
+    <SolidColorBrush x:Key="Status.Success.Brush" Color="#1B8A3D" />
+    <SolidColorBrush x:Key="Status.Error.Brush" Color="#C62828" />
+
+    <Style x:Key="StatusTextStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static local:StatusSeverity.Success}">
+          <Setter Property="Foreground" Value="{DynamicResource Status.Success.Brush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static local:StatusSeverity.Error}">
+          <Setter Property="Foreground" Value="{DynamicResource Status.Error.Brush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </contract:PluginViewBase.Resources>
   <Grid Margin="8">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -22,6 +39,6 @@
 
     <TextBlock Grid.Row="2" Margin="0,6,0,0" TextWrapping="Wrap"
                Text="{Binding StatusText}"
-               Foreground="{DynamicResource MahApps.Brushes.Text}" />
+               Style="{StaticResource StatusTextStyle}" />
   </Grid>
 </contract:PluginViewBase>

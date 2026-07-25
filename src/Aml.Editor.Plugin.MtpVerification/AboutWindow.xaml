@@ -5,23 +5,22 @@
     xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
     Title="About Semodia MTP Verification Plugin"
     Icon="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Plugin.png"
-    Width="760" Height="900" MinWidth="560" MinHeight="360"
+    Width="560" Height="600" MinWidth="560" MinHeight="360"
     WindowStartupLocation="CenterOwner"
     ShowMinButton="True" ShowMaxRestoreButton="True" ShowCloseButton="True"
     TitleCharacterCasing="Normal">
 
   <mah:MetroWindow.Resources>
-    <!-- Static light palette: the mint body tint from the reference examples is not
-         theme-driven, so the text on it must not be theme-driven either. -->
-    <SolidColorBrush x:Key="About.Body.Brush" Color="#EFF7F6" />
-    <SolidColorBrush x:Key="About.Text.Brush" Color="#1F1F1F" />
+    <!-- Background, body text and links follow the host theme merged by ApplyHostTheme(),
+         the same idiom the SDK's V8 example plugins use. Only these three mid-tone accents
+         stay static: each is legible against both the light and the dark MahApps theme
+         background, so binding them buys nothing. -->
     <SolidColorBrush x:Key="About.Separator.Brush" Color="#7F8C8C" />
-    <SolidColorBrush x:Key="About.Link.Brush" Color="#1565C0" />
     <SolidColorBrush x:Key="About.Muted.Brush" Color="#8A8A8A" />
     <SolidColorBrush x:Key="About.SectionHeading.Brush" Color="#3C8C86" />
 
     <Style x:Key="About.Body" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource About.Text.Brush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}" />
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Margin" Value="0,0,0,3" />
@@ -51,54 +50,12 @@
     </Style>
 
     <Style TargetType="Hyperlink">
-      <Setter Property="Foreground" Value="{StaticResource About.Link.Brush}" />
+      <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Accent}" />
       <Setter Property="TextDecorations" Value="Underline" />
-    </Style>
-
-    <!-- ApplyHostTheme() merges the host's MahApps/ControlzEx theme into this window's own
-         Resources, so the default Button template would otherwise resolve its hover/pressed
-         brushes from that theme. An explicit ControlTemplate keeps CLOSE fully static so it
-         stays readable no matter which host theme is active. -->
-    <SolidColorBrush x:Key="About.CloseButton.Hover.Brush" Color="#DCEBE9" />
-    <SolidColorBrush x:Key="About.CloseButton.Pressed.Brush" Color="#C7DEDB" />
-
-    <Style x:Key="About.CloseButton" TargetType="Button">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource About.Text.Brush}" />
-      <Setter Property="BorderBrush" Value="#A0AFAE" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="MinWidth" Value="112" />
-      <Setter Property="Padding" Value="10,5" />
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="HorizontalAlignment" Value="Right" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="ButtonBorder"
-                    Background="{TemplateBinding Background}"
-                    BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                 Margin="{TemplateBinding Padding}"
-                                 TextElement.Foreground="{TemplateBinding Foreground}" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="ButtonBorder" Property="Background"
-                        Value="{StaticResource About.CloseButton.Hover.Brush}" />
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="ButtonBorder" Property="Background"
-                        Value="{StaticResource About.CloseButton.Pressed.Brush}" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
     </Style>
   </mah:MetroWindow.Resources>
 
-  <Grid Background="{StaticResource About.Body.Brush}">
+  <Grid Background="{DynamicResource MahApps.Brushes.ThemeBackground}">
     <Grid.RowDefinitions>
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
@@ -169,7 +126,7 @@
         <TextBlock Style="{StaticResource About.Heading}" Text="Used open source software packages" />
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" MinWidth="210" />
+            <ColumnDefinition Width="Auto" MinWidth="170" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" MinWidth="56" />
           </Grid.ColumnDefinitions>
@@ -204,7 +161,7 @@
         <TextBlock Style="{StaticResource About.Heading}" Text="Used AutomationML software packages" />
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" MinWidth="210" />
+            <ColumnDefinition Width="Auto" MinWidth="170" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" MinWidth="56" />
           </Grid.ColumnDefinitions>
@@ -293,7 +250,9 @@
                      RequestNavigate="OnHyperlinkRequestNavigate">Semodia</Hyperlink><Run Text=" for more information about the MTP Platform." />
         </TextBlock>
 
-        <TextBlock Style="{StaticResource About.Footnote}" Margin="0,14,0,0"
+        <Separator Style="{StaticResource About.Separator}" />
+
+        <TextBlock Style="{StaticResource About.Footnote}"
                    Text="© 2026 Vincent Schmitt / Supervisor Prof. Dr.-Ing. Rainer Drath / Pforzheim University of Applied Sciences" />
         <TextBlock Style="{StaticResource About.Footnote}" Margin="0,0,0,8"
                    Text="Licensed under the MIT License." />
@@ -303,8 +262,8 @@
 
     <Border Grid.Row="1" Padding="18,10"
             BorderBrush="{StaticResource About.Separator.Brush}" BorderThickness="0,1,0,0">
-      <Button Style="{StaticResource About.CloseButton}" Content="CLOSE" Click="OnCloseClick"
-              IsCancel="True" />
+      <Button Content="CLOSE" Click="OnCloseClick" IsCancel="True"
+              HorizontalAlignment="Right" MinWidth="112" Padding="10,5" FontSize="11" />
     </Border>
   </Grid>
 </mah:MetroWindow>
