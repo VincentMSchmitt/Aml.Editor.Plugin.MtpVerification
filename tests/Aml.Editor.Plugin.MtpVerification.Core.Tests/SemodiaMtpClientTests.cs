@@ -35,6 +35,25 @@ public class SemodiaMtpClientTests
         Assert.Equal("11111111-2222-3333-4444-555555555555", reportId);
     }
 
+    [Theory]
+    [InlineData("m.mtp", "application/mtp")]
+    [InlineData("m.amlx", "application/mtp")]
+    [InlineData("direct.aml", "application/xml")]
+    [InlineData("Direct.AML", "application/xml")]
+    public async Task ValidateAsync_PicksContentTypeFromExtension(string fileName, string expectedContentType)
+    {
+        var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Post, "https://api.mtp.semodia.com/v1/MtpValidator/validate")
+               .With(req => req.Content is MultipartFormDataContent mp
+                            && mp.Any(p => p.Headers.ContentType?.MediaType == expectedContentType))
+               .Respond("application/json", "{ \"reportID\": \"11111111-2222-3333-4444-555555555555\" }");
+
+        var sut = new SemodiaMtpClient(Client(handler));
+        var reportId = await sut.ValidateAsync(FakeContainer(), fileName, "test-jwt", CancellationToken.None);
+
+        Assert.Equal("11111111-2222-3333-4444-555555555555", reportId);
+    }
+
     [Fact]
     public async Task ValidateAsync_401_ThrowsAuthentication()
     {

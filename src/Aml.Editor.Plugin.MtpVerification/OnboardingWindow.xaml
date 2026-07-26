@@ -1,0 +1,197 @@
+<mah:MetroWindow
+    x:Class="Aml.Editor.Plugin.MtpVerification.OnboardingWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+    Title="Welcome to the Semodia MTP Verification Plugin"
+    Icon="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Plugin.png"
+    Width="560" Height="600" MinWidth="560" MinHeight="360"
+    WindowStartupLocation="CenterOwner"
+    ShowMinButton="True" ShowMaxRestoreButton="True" ShowCloseButton="True"
+    TitleCharacterCasing="Normal">
+
+  <mah:MetroWindow.Resources>
+    <SolidColorBrush x:Key="Onboarding.Separator.Brush" Color="#7F8C8C" />
+    <SolidColorBrush x:Key="Onboarding.Muted.Brush" Color="#8A8A8A" />
+    <SolidColorBrush x:Key="Onboarding.SectionHeading.Brush" Color="#3C8C86" />
+
+    <Style x:Key="Onboarding.Body" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Text}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
+    <!-- Bold subsection label at Body's own size; the top welcome heading overrides FontSize
+         inline to 16, matching AboutWindow's identical convention. -->
+    <Style x:Key="Onboarding.Heading" TargetType="TextBlock" BasedOn="{StaticResource Onboarding.Body}">
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+
+    <Style x:Key="Onboarding.SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource Onboarding.Body}">
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{StaticResource Onboarding.SectionHeading.Brush}" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+
+    <Style x:Key="Onboarding.Footnote" TargetType="TextBlock" BasedOn="{StaticResource Onboarding.Body}">
+      <Setter Property="Foreground" Value="{StaticResource Onboarding.Muted.Brush}" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+
+    <Style x:Key="Onboarding.Separator" TargetType="Separator">
+      <Setter Property="Background" Value="{StaticResource Onboarding.Separator.Brush}" />
+      <Setter Property="Height" Value="1" />
+      <Setter Property="Margin" Value="0,12" />
+    </Style>
+
+    <Style TargetType="Hyperlink">
+      <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.Accent}" />
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
+  </mah:MetroWindow.Resources>
+
+  <Grid Background="{DynamicResource MahApps.Brushes.ThemeBackground}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled" Padding="18,14,18,4">
+      <StackPanel>
+
+        <TextBlock Style="{StaticResource Onboarding.Heading}" FontSize="16" Margin="0,0,0,12"
+                   Text="Welcome to the Semodia MTP Verification Plugin" />
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Image Grid.Column="0" Width="56" Height="56" Margin="0,0,14,0"
+                 VerticalAlignment="Top" Stretch="Uniform"
+                 Source="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Plugin.png" />
+          <TextBlock Grid.Column="1" Style="{StaticResource Onboarding.Body}" VerticalAlignment="Top"
+                     Text="This plugin validates MTP/AML containers against the Semodia MTP Platform and lets you work with them directly inside the AML Editor." />
+        </Grid>
+
+        <TextBlock Style="{StaticResource Onboarding.Body}" Margin="0,10,0,0">
+          <Run FontWeight="Bold" Text="Version " /><Run Text="1.0.5" />
+        </TextBlock>
+
+        <Separator Style="{StaticResource Onboarding.Separator}" />
+
+        <TextBlock Style="{StaticResource Onboarding.SectionTitle}" Text="MTP – Module Type Package" />
+        <TextBlock Style="{StaticResource Onboarding.Body}"
+                   Text="The Module Type Package (MTP) is a vendor-neutral standard (VDI/VDE/NAMUR 2658) for describing the capabilities of a process-automation module — its services, communication, operator screens, and diagnostics — independent of the manufacturer's control system. It uses AutomationML as its modelling and exchange carrier, standardizing the interface between a module (PEA – Process Equipment Assembly) and the orchestration layer (POL – Process Orchestration Layer) that integrates it. This plugin validates MTP/AML containers against the Semodia MTP Platform before they are used further in a modular plant." />
+
+        <Separator Style="{StaticResource Onboarding.Separator}" />
+
+        <TextBlock Style="{StaticResource Onboarding.SectionTitle}" Text="Work with this plugin" />
+
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run FontWeight="Bold" Text="1. Sign in. " /><Run Text="Open Settings (the button below) and sign in with your Semodia account. (No account yet? " /><Hyperlink NavigateUri="https://mtp.semodia.com/Identity/Registration/Index"
+                     RequestNavigate="OnHyperlinkRequestNavigate">Set one up here.</Hyperlink><Run Text=") Signing in unlocks " /><Run FontStyle="Italic" Text="Validate" /><Run Text=", the step that actually submits your file to the Semodia MTP Platform. You can still open and browse MTP or AML files without an account." />
+        </TextBlock>
+
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run FontWeight="Bold" Text="2. Open a file. " /><Run Text="Open MTP file works as soon as the plugin is active, so you don't need to sign in first. It opens the container's embedded AML in the editor. You can also open any .aml file directly with the editor's own File &gt; Open, and this plugin picks that up too." />
+        </TextBlock>
+
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run FontWeight="Bold" Text="3. Validate. " /><Run Text="Enabled once you're signed in. You can click it at any time. If nothing is open yet, it will ask you to pick a file first. Validate uploads your file to the Semodia MTP Platform, shows progress while it runs, and on success asks where to save the PDF report." />
+        </TextBlock>
+
+        <TextBlock Style="{StaticResource Onboarding.Heading}" Text="Settings" />
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run Text="Open the MTP's AML in the AML Editor" /><Run Text=" only affects the automatic file opening Validate does when nothing is currently open. " /><Run FontStyle="Italic" Text="Open MTP file" /><Run Text=" itself always opens the editor, no matter how this setting is configured." />
+        </TextBlock>
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run Text="Open the PDF report after saving" /><Run Text=" automatically opens the saved report in your default PDF viewer once validation succeeds." />
+        </TextBlock>
+
+        <TextBlock Style="{StaticResource Onboarding.Heading}" Text="Account types" />
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run Text="Free accounts can validate up to 10 MTPs per month, and their reports are redacted. Paid plans lift both restrictions, so you get full, unredacted reports with no monthly cap. You can manage or upgrade your plan at " /><Hyperlink NavigateUri="https://mtp.semodia.com/account"
+                     RequestNavigate="OnHyperlinkRequestNavigate">mtp.semodia.com/account</Hyperlink><Run Text="." />
+        </TextBlock>
+
+        <Separator Style="{StaticResource Onboarding.Separator}" />
+
+        <TextBlock Style="{StaticResource Onboarding.Heading}" Text="Project Partners" />
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <Grid Grid.Column="0" Margin="0,0,16,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Grid.Column="0" Width="56" Height="56" Margin="0,0,14,0"
+                   VerticalAlignment="Center" Stretch="Uniform"
+                   Source="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Semodia.png" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource Onboarding.Body}" Text="Semodia GmbH" />
+              <TextBlock Style="{StaticResource Onboarding.Body}" Text="Meißner Str. 37" />
+              <TextBlock Style="{StaticResource Onboarding.Body}" Text="01445 Radebeul" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Grid.Column="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Grid.Column="0" Width="56" Height="56" Margin="0,0,14,0"
+                   VerticalAlignment="Center" Stretch="Uniform"
+                   Source="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Hochschule_Pforzheim.png" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource Onboarding.Body}" Text="Hochschule Pforzheim" />
+              <TextBlock Style="{StaticResource Onboarding.Body}" Text="Tiefenbronner Straße 65" />
+              <TextBlock Style="{StaticResource Onboarding.Body}" Text="75175 Pforzheim" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+
+        <Separator Style="{StaticResource Onboarding.Separator}" />
+
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run Text="Visit " /><Hyperlink NavigateUri="https://www.automationml.org"
+                     RequestNavigate="OnHyperlinkRequestNavigate">AutomationML</Hyperlink><Run Text=" for more information." />
+        </TextBlock>
+        <TextBlock Style="{StaticResource Onboarding.Body}">
+          <Run Text="Visit " /><Hyperlink NavigateUri="https://www.semodia.com"
+                     RequestNavigate="OnHyperlinkRequestNavigate">Semodia</Hyperlink><Run Text=" for more information about the MTP Platform." />
+        </TextBlock>
+
+        <Separator Style="{StaticResource Onboarding.Separator}" />
+
+        <TextBlock Style="{StaticResource Onboarding.Footnote}"
+                   Text="© 2026 Vincent Schmitt / Supervisor Prof. Dr.-Ing. Rainer Drath / Pforzheim University of Applied Sciences" />
+        <TextBlock Style="{StaticResource Onboarding.Footnote}" Margin="0,0,0,8"
+                   Text="Licensed under the MIT License." />
+
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="1" Padding="18,10"
+            BorderBrush="{StaticResource Onboarding.Separator.Brush}" BorderThickness="0,1,0,0">
+      <Grid>
+        <CheckBox x:Name="DontShowAgainCheckBox" Content="Don't show this again"
+                  HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="11"
+                  Checked="OnDontShowAgainChanged" Unchecked="OnDontShowAgainChanged" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="SettingsButton" Content="SETTINGS" Click="OnSettingsClick"
+                  MinWidth="112" Padding="10,5" FontSize="11" Margin="0,0,8,0" />
+          <Button Content="CLOSE" Click="OnCloseClick" IsCancel="True"
+                  MinWidth="112" Padding="10,5" FontSize="11" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</mah:MetroWindow>

@@ -21,7 +21,13 @@ public sealed class SemodiaMtpClient : ISemodiaMtpClient
     {
         using var form = new MultipartFormDataContent();
         var fileContent = new StreamContent(container);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/mtp");
+        // The API accepts either a bare .aml file (application/xml) or an .mtp/.amlx zip
+        // container (application/mtp) on this same endpoint — see the MIME type table at
+        // dev.mtp.semodia.com/docs/validate-mtp/.
+        var contentType = Path.GetExtension(fileName).Equals(".aml", StringComparison.OrdinalIgnoreCase)
+            ? "application/xml"
+            : "application/mtp";
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(fileContent, "mtpUpload", fileName);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "MtpValidator/validate")

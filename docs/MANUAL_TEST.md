@@ -1,46 +1,83 @@
 # MTP Verification — Manual Sandbox Test
 
+There is no automated coverage for the WPF shell (menu commands, windows, theming, activation).
+Run this checklist by hand on Windows after any change touching the shell, activation, auth, or
+the open/validate flows.
+
 ## Setup
+
 1. `dotnet pack src/Aml.Editor.Plugin.MtpVerification -c Debug`
-2. Launch AmlEditorPlugInSandbox (V8 SDK).
-3. Plugin Manager → Settings → add the build output folder as a plugin source → Update → Install.
+2. Launch `../AMLEditorPlugin/PlugInDevelopment_V8/build/Debug/net8.0-windows/Aml.Editor.Plugin.Sandbox.exe`
+   (a prebuilt sandbox host; rebuild it from the `.sln` in VS 2022 if it's missing or stale).
+3. This sandbox build has no "Plugin Manager" UI — the gear icon top-right opens a folder picker
+   instead. Pick this plugin's `bin\Debug` output folder; it recursively finds the `.nupkg`, then
+   the matching `.dll` alongside it, and loads immediately — no separate Update/Install step.
+   Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu.
+
+Before the **first** run, delete `%APPDATA%\Aml.Editor.Plugin.MtpVerification\settings.json` so
+default settings are exercised instead of whatever was left over from a previous session. Delete
+it again any time you need to re-test the defaults.
 
 ## Checks
-- [x] Plugin appears; activating docks the panel to the right; header reads "MTP Verification".
-- [x] No exceptions in the VS Output window on load.
-- [ ] Toggle dark/light theme → text and borders stay readable.
---> Fixed 2026-07-26: the Settings dialog is now a themed MetroWindow. Re-verify with the Settings items below.
-- [ ] Settings in dark mode → both field labels ("Semodia account email:", "Password:") are legible; switch to light and confirm they follow the theme too.
-- [ ] Settings dialog chrome → title bar, background and buttons match the editor theme in both light and dark; the buttons look host-styled, not hand-painted.
-- [ ] Sign in is disabled with an empty email, with an email that has no "@", and with an empty password; it enables as soon as both fields are usable.
-- [ ] Wrong password → the dialog stays open and shows a red "Sign-in failed: invalid email or password."; the message is readable in both themes.
-- [ ] Correct credentials → the dialog stays open and shows a green "Signed in — <plan name> plan."; the panel behind shows the same wording.
-- [ ] Password field → the MahApps reveal (eye) button appears at its right edge; holding it shows the password in clear text and releasing re-masks it. Check the button is visible and correctly themed in **both** light and dark.
-- [ ] Forget Account → both fields empty, the button disables, "Signed out." appears inside the dialog.
-- [ ] The title bar × closes the dialog. (Esc deliberately does nothing.)
-- [x] Settings → enter a valid Semodia account email + password → status shows "Signed in — <plan name> plan."
-- [x] Settings → enter an invalid email/password → status shows "Sign-in failed: ..."
-- [x] Sign in via Settings with a test email/password → close dialog → reopen Settings → both fields are pre-filled with the values just entered.
-- [x] Fully restart the sandbox host → reopen Settings → still pre-filled (proves persistence via Credential Manager survives process restart, not just in-memory VM state).
-- [x] Click "Forget Account" → both fields empty immediately in the open dialog, button becomes disabled, status text shows "Signed out."; close and reopen Settings → still empty, button still disabled.
-- [x] After Clear, pick a container and click Validate → fails with "No Semodia login configured. Open Settings to sign in." (proves both the stored credential and the in-memory cached JWT were cleared — this is the existing `AuthenticationException` message from `ValidationOrchestrator.EnsureTokenAsync`).
-- [x] Confirm via Control Panel → Credential Manager → Windows Credentials that the `Aml.Editor.Plugin.MtpVerification` entry is gone after Clear, and reappears after signing in again.
-- [x] Open MTP… → pick a real .mtp → context line shows module + CAEX + aspect count, and the embedded AML opens in the editor's own document view.
-- [x] With an unsaved change in the currently-open editor document, Open MTP… on a different container → the host prompts to save; cancelling that prompt still leaves the plugin's context line/Validate flow intact (status line shows the "(Editor: cancelled)" suffix).
-- [x] Validate → status cycles to "Running preflight and validating…", then either:
-  - a PDF opens automatically in the default viewer and status shows "Report saved to: <path>", or
-  - (on a free-plan account) the same, with " (redacted — free plan)." appended to the status.
-- [x] If the report isn't ready within ~30 seconds, status shows "Report <id> submitted but not ready yet — click Validate again shortly." — clicking Validate again eventually opens the PDF.
-- [x] Click Validate then Cancel → status "Validation cancelled.", no exception.
-- [x] Open a corrupt/non-zip file → friendly "Could not read container" message, editor stable.
-- [x] Status text colour → normal messages use the theme text colour, failures are red, successes are green; legible in both light and dark.
-- [x] Settings dialog layout → Sign in and Forget Account sit in a right-aligned row, neither clipped.
-- [x] Open a valid zip without an .aml → validation still attempts (preflight warns, non-blocking).
-- [x] About command → window opens centred on the editor, MahApps title bar with plugin icon and minimize/maximize/close buttons, body background matching the editor theme, bold "About the Semodia MTP Verification Plugin" heading.
-- [x] "Version 1.0.3" in the About window matches `<Version>` in `Aml.Editor.Plugin.MtpVerification.csproj`.
-- [x] All About sections present in order: MTP explainer, Design and Implementation by / Supervisor (two columns), open source packages, AutomationML packages, API services, TERMS AND CONDITIONS, "Visit …" links, gray copyright lines.
-- [x] Click a project-URL link and a `MIT` license link → each opens in the default browser; About window stays open, no Win32Exception dialog.
-- [x] Toggle dark theme → the About window's body background and body text both follow the editor theme, not just the title bar; switch back to light and confirm it follows again. Check in **both** themes: the teal section headings, the grey footnote lines and the grey separator rules stay legible against the background (this is the first thing to check in dark mode), the accent-coloured links are clearly readable and still underlined, and the CLOSE button looks native — host-styled background, border and hover/pressed states, not a light-tinted button on a dark surface.
-- [x] Resize About smaller → body scrolls, CLOSE button stays pinned bottom-right, no horizontal scrollbar.
-- [x] Open About on a 1366×768 or 125%-scaled display → the whole window including the title bar is on-screen and the CLOSE button is reachable without resizing.
-- [x] CLOSE button and the title bar's × both dismiss the window; the docked panel is still usable afterwards.
+
+- [x] 1. The plugin loads with no docked panel and appears under the PlugIns menu.
+- [x] 2. Before activation: only `About` is enabled. There is no `Show onboarding` menu command
+      at all, activated or not — onboarding only ever opens automatically on activation (see #4).
+- [ ] 3. On that auto-open, SETTINGS and CLOSE stay pinned at the bottom of the onboarding
+      window when its content is scrolled and when the window is resized small, alongside a
+      `Don't show this again` checkbox on the same bottom bar, left-aligned. Both hyperlinks in
+      the body (the sign-up link and the `mtp.semodia.com/account` link) open the right page in
+      the default browser.
+- [ ] 4. Activate: onboarding opens with its real content, `Open MTP file` and `Settings` become
+      enabled, `Validate` stays disabled. Deactivate and activate again → onboarding opens
+      again, every time, unless `Don't show this again` was checked. Check it, close the
+      window, deactivate, and activate once more → onboarding does not reopen. Uncheck it from
+      a fresh activation (with the checkbox already showing checked) → it reopens on the next
+      activation again.
+- [x] 5. With valid credentials stored, activation enables `Validate` without any prompt, and
+      opening Settings shows the current auth state immediately — green "Logged in." right
+      away, updating in place to "Logged in — `<plan>` plan." once the plan name arrives.
+      With no stored credentials, Settings shows "No account signed in." (neutral). With
+      stored-but-wrong credentials, Settings shows the sign-in failure message in red. All
+      three states also live-update while Settings is open (e.g. after using Sign in/Forget).
+- [x] 6. With wrong credentials stored, activation shows the sign-in failure prompt; answering Yes opens Settings.
+- [x] 7. Sign in through Settings → `Validate` becomes enabled.
+- [x] 8. Both Behaviour checkboxes persist across an editor restart.
+- [ ] 9. `Open MTP file` always opens the container's AML in the editor's document view and
+      loads the container into memory, regardless of the `Open the MTP's AML in the AML
+      Editor` toggle — the toggle only gates the *implicit* open Validate does when nothing
+      is open yet (on → opens the embedded AML first, then validates; off → validates
+      directly, no editor call). Opening a structurally valid container whose embedded `.aml`
+      does not actually parse now shows an error box (mirroring the existing "not a real MTP
+      file" and "no AML file present" error messages) instead of failing silently; any other
+      exception shows a formatted `{ExceptionType}: {message}` error. None of these three
+      error cases (or any other exception) load anything into memory.
+- [x] 10. `Validate` with a container already open → no picker, progress window appears, save
+      dialog follows, report is written. Selecting a bad file through Validate's picker is
+      now rejected up front (same parse check as #9) and never reaches the Semodia server or
+      the UI-breaking state that used to follow.
+- [x] 11. `Validate` with nothing open → picker first, then the same flow. Opening a
+      container, then closing it via the editor's own close (not this plugin), clears the
+      remembered container — a subsequent Validate re-prompts instead of resubmitting the
+      closed file. Opening an unrelated document directly in the editor while a container is
+      remembered also clears it, *unless* that document is a real, parseable `.aml` file — in
+      that case it is adopted as the thing Validate will submit next (see the new item below).
+- [x] 12. Cancel during validation → progress window closes, no error dialog. With Wi-Fi on
+      but no real connectivity, cancel can feel near-instantaneous — this is expected: the
+      cancellation lands while `HttpClient` is still in DNS/connect, which fails fast when
+      unreachable-but-on, and every `CancellationToken` in the Validate path is confirmed to
+      reach `HttpClient` correctly (checked during the 2026-07-26 fix wave). With Wi-Fi off,
+      the OS takes a different, slower path before the cancellable call is even reached, which
+      is why cancel reads as slower there. Not a swallowed-cancellation bug.
+- [x] 13. `Open the PDF report after saving` on → the PDF opens in the default viewer; off → it does not.
+- [x] 14. Deactivate: `Open MTP file`, `Validate` and `Settings` grey out; `About` stays
+      enabled; any open onboarding/progress window closes.
+- [x] 15. Switch the editor theme light↔dark with a plugin window open → the window follows.
+- [ ] 16. Open a real `.aml` file directly in the editor (the editor's own File > Open, not
+      this plugin's menu), then click `Validate` with no picker in between — expect no
+      picker, progress window appears, and the submit succeeds against the live Semodia API.
+      This is the one step that actually confirms the `application/xml` content-type used for
+      bare `.aml` uploads is correct — watch specifically for a 400/402 here; if it fails on
+      content-type, switch `SemodiaMtpClient.ValidateAsync` to
+      `model/vnd.automationml.main+XML` instead. Also try picking a bare `.aml` directly
+      through `Open MTP file`'s widened dialog filter.

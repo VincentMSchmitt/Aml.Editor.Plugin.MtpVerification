@@ -1,0 +1,157 @@
+using System;
+using System.Net.Http;
+using System.Threading.Tasks;
+using System.Windows;
+using Aml.Editor.Plugin.Base;
+using Aml.Editor.Plugin.Contracts;
+using Aml.Editor.Plugin.Contracts.Commanding;
+using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Engine.CAEX;
+
+namespace Aml.Editor.Plugin.MtpVerification;
+
+/// <summary>
+/// The plugin has no docked view: it is a set of menu commands plus its own windows, which
+/// is why it derives from PluginBase rather than PluginViewBase. See the SDK's
+/// Aml.Editor.Plugin.Window example for the same shape.
+/// </summary>
+public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupportsThemes, INotifyAMLDocumentLoad
+{
+    private static readonly HttpClient Http = new()
+    {
+        BaseAddress = new Uri("https://api.mtp.semodia.com/v1/")
+    };
+
+    private readonly MtpPluginController _controller;
+    private readonly WpfPluginUi _ui;
+    private readonly RelayCommand _openCommand;
+    private readonly AsyncRelayCommand _validateCommand;
+    private readonly RelayCommand _settingsCommand;
+
+    public MtpVerificationPlugin()
+    {
+        DisplayName = "MTP Verification";
+
+        _ui = new WpfPluginUi(this);
+
+        var credentials = new WindowsCredentialManagerStore();
+        var authClient = new SemodiaAuthClient(Http);
+        var client = new SemodiaMtpClient(Http);
+        var preflight = new LocalPreflightValidator();
+        var orchestrator = new ValidationOrchestrator(preflight, authClient, client, credentials);
+
+        _controller = new MtpPluginController(
+            preflight, new MtpContainerReader(), orchestrator, credentials, authClient,
+            new JsonPluginSettingsStore(), _ui);
+        _ui.Controller = _controller;
+        _controller.StateChanged += OnControllerStateChanged;
+
+        _openCommand = new RelayCommand(() => _controller.OpenContainer(), () => _controller.CanOpen);
+        _validateCommand = new AsyncRelayCommand(_controller.ValidateAsync, () => _controller.CanValidate);
+        _settingsCommand = new RelayCommand(_ui.OpenSettings, () => _controller.CanOpen);
+
+        commands.Add(new PluginCommand
+        {
+            CommandName = "Open MTP file",
+            CommandToolTip = "Open an MTP container and load its AML into the editor",
+            Command = _openCommand
+        });
+
+        commands.Add(new PluginCommand
+        {
+            CommandName = "Validate",
+            CommandToolTip = "Validate the open MTP container against the Semodia MTP Platform",
+            Command = _validateCommand
+        });
+
+        commands.Add(new PluginCommand
+        {
+            CommandName = "Settings",
+            CommandToolTip = "Sign in to the Semodia MTP Platform and set plugin options",
+            Command = _settingsCommand
+        });
+
+        commands.Add(new PluginCommand
+        {
+            CommandName = "About",
+            CommandToolTip = "About MTP Verification",
+            Command = new RelayCommand(_ui.OpenAbout)
+        });
+    }
+
+    public override bool IsReactive => false;
+
+    public override bool IsReadonly => true;
+
+    public override string PackageName => "Aml.Editor.Plugin.MtpVerification";
+
+    public CommandExecution EditorCommand { get; set; } = null!;
+
+    /// <summary>
+    /// Fires on every editor open/switch, including the echo of our own OpenInEditor calls,
+    /// gated only by IsActive (not IsReactive) — see MtpPluginController.OnEditorDocumentChanged
+    /// for how that echo is distinguished from an unrelated document.
+    /// </summary>
+    public override void ChangeAMLFilePath(string amlFilePath) => _controller.OnEditorDocumentChanged(amlFilePath);
+
+    public override void ChangeSelectedObject(CAEXBasicObject selectedObject) { }
+
+    public override void PublishAutomationMLFileAndObject(string amlFilePath, CAEXBasicObject selectedObject) { }
+
+    /// <summary>Unused — DocumentUnLoaded is the hook this plugin actually needs.</summary>
+#pragma warning disable CS0067 // required by INotifyAMLDocumentLoad; this plugin never raises it
+    public event EventHandler<CAEXDocument>? IsDocumentLoaded;
+#pragma warning restore CS0067
+
+    public void DocumentLoaded(CAEXDocument document) { }
+
+    /// <summary>
+    /// Fires whenever the editor's active document closes, independent of IsActive/IsReactive —
+    /// the correct signal for "nothing is open in the editor any more" (see MANUAL_TEST.md #11).
+    /// </summary>
+    public void DocumentUnLoaded() => _controller.OnEditorDocumentClosed();
+
+    public void ApplicationClose() { }
+
+    protected override void ActivateCommandExecute(object parameter)
+    {
+        base.ActivateCommandExecute(parameter);
+
+        // Fire and forget: activation must not block the editor's call. But it must not be a
+        // bare discard either — see ActivateSafeAsync.
+        _ = ActivateSafeAsync();
+    }
+
+    protected override void TerminateCommandExecute(object parameter)
+    {
+        base.TerminateCommandExecute(parameter);
+        _controller.Deactivate();
+    }
+
+    /// <summary>
+    /// Activation must not block the editor's call, but a discarded Task would turn a
+    /// settings-store or window-construction failure into a silently half-active plugin —
+    /// menu enabled, nothing working, no message. Awaiting it behind a catch keeps the
+    /// call non-blocking and still gives the user something to read.
+    /// </summary>
+    private async Task ActivateSafeAsync()
+    {
+        try
+        {
+            await _controller.ActivateAsync();
+        }
+        catch (Exception ex)
+        {
+            _ui.ShowError($"MTP Verification could not start: {ex.Message}");
+        }
+    }
+
+    public void OnThemeChanged(ApplicationTheme theme) => _ui.ApplyThemeToOpenWindows();
+
+    private void OnControllerStateChanged(object? sender, EventArgs e)
+    {
+        _openCommand.RaiseCanExecuteChanged();
+        _validateCommand.RaiseCanExecuteChanged();
+        _settingsCommand.RaiseCanExecuteChanged();
+    }
+}

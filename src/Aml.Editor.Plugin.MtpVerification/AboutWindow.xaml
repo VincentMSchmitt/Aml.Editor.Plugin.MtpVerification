@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
     Title="About Semodia MTP Verification Plugin"
-    Icon="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Plugin.png"
+    Icon="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Plugin.png"
     Width="560" Height="600" MinWidth="560" MinHeight="360"
     WindowStartupLocation="CenterOwner"
     ShowMinButton="True" ShowMaxRestoreButton="True" ShowCloseButton="True"
@@ -75,13 +75,13 @@
           </Grid.ColumnDefinitions>
           <Image Grid.Column="0" Width="56" Height="56" Margin="0,0,14,0"
                  VerticalAlignment="Top" Stretch="Uniform"
-                 Source="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Plugin.png" />
+                 Source="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Plugin.png" />
           <TextBlock Grid.Column="1" Style="{StaticResource About.Body}" VerticalAlignment="Top"
                      Text="This plugin provides tools to validate the currently open MTP/AML container against the Semodia MTP Platform." />
         </Grid>
 
         <TextBlock Style="{StaticResource About.Body}" Margin="0,10,0,0">
-          <Run FontWeight="Bold" Text="Version " /><Run Text="1.0.3" />
+          <Run FontWeight="Bold" Text="Version " /><Run Text="1.0.5" />
         </TextBlock>
 
         <Separator Style="{StaticResource About.Separator}" />
@@ -89,6 +89,46 @@
         <TextBlock Style="{StaticResource About.SectionTitle}" Text="MTP – Module Type Package" />
         <TextBlock Style="{StaticResource About.Body}"
                    Text="The Module Type Package (MTP) is a vendor-neutral standard (VDI/VDE/NAMUR 2658) for describing the capabilities of a process-automation module — its services, communication, operator screens, and diagnostics — independent of the manufacturer's control system. It uses AutomationML as its modelling and exchange carrier, standardizing the interface between a module (PEA – Process Equipment Assembly) and the orchestration layer (POL – Process Orchestration Layer) that integrates it. This plugin validates MTP/AML containers against the Semodia MTP Platform before they are used further in a modular plant." />
+
+        <Separator Style="{StaticResource About.Separator}" />
+
+        <TextBlock Style="{StaticResource About.Heading}" Text="Project Partners" />
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+
+          <Grid Grid.Column="0" Margin="0,0,16,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Grid.Column="0" Width="56" Height="56" Margin="0,0,14,0"
+                   VerticalAlignment="Center" Stretch="Uniform"
+                   Source="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Semodia.png" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource About.Body}" Text="Semodia GmbH" />
+              <TextBlock Style="{StaticResource About.Body}" Text="Meißner Str. 37" />
+              <TextBlock Style="{StaticResource About.Body}" Text="01445 Radebeul" />
+            </StackPanel>
+          </Grid>
+
+          <Grid Grid.Column="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Image Grid.Column="0" Width="56" Height="56" Margin="0,0,14,0"
+                   VerticalAlignment="Center" Stretch="Uniform"
+                   Source="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Hochschule_Pforzheim.png" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource About.Body}" Text="Hochschule Pforzheim" />
+              <TextBlock Style="{StaticResource About.Body}" Text="Tiefenbronner Straße 65" />
+              <TextBlock Style="{StaticResource About.Body}" Text="75175 Pforzheim" />
+            </StackPanel>
+          </Grid>
+        </Grid>
 
         <Separator Style="{StaticResource About.Separator}" />
 

@@ -51,15 +51,21 @@ The **exception hierarchy** (`Core/Exceptions/MtpExceptions.cs`) maps directly t
 
 ### Auth reality (important — don't trust older docs/specs on this)
 
-Auth is **email + password → JWT**, not an API key. `ISemodiaAuthClient.LoginAsync(email, password)` returns a JWT; `GetPlanNameAsync(jwt)` returns the account's plan name (a name containing "free" is treated as the redacted-report tier). Base URL is `https://api.mtp.semodia.com/v1/` (set as a static `HttpClient.BaseAddress` in `MtpVerificationView.xaml.cs` — v1, not v2; this was corrected after an earlier version pointed at `/v2`). Credentials are persisted client-side via `WindowsCredentialManagerStore` (P/Invoke to `advapi32.dll`'s `CredWriteW`/`CredReadW`/`CredDeleteW`, storing a `CRED_TYPE_GENERIC` entry under the target name `Aml.Editor.Plugin.MtpVerification`, visible in Control Panel → Credential Manager) — this only works on Windows, which is one reason `ICredentialStore` is implemented outside Core.
+Auth is **email + password → JWT**, not an API key. `ISemodiaAuthClient.LoginAsync(email, password)` returns a JWT; `GetPlanNameAsync(jwt)` returns the account's plan name (a name containing "free" is treated as the redacted-report tier). Base URL is `https://api.mtp.semodia.com/v1/` (set as a static `HttpClient.BaseAddress` in `MtpVerificationPlugin.cs` — v1, not v2; this was corrected after an earlier version pointed at `/v2`). Credentials are persisted client-side via `WindowsCredentialManagerStore` (P/Invoke to `advapi32.dll`'s `CredWriteW`/`CredReadW`/`CredDeleteW`, storing a `CRED_TYPE_GENERIC` entry under the target name `Aml.Editor.Plugin.MtpVerification`, visible in Control Panel → Credential Manager) — this only works on Windows, which is one reason `ICredentialStore` is implemented outside Core.
 
 ### Container reading (`MtpContainerReader`, Core)
 
 MTP/AMLX containers are ZIPs. `FindAmlEntry` picks the `.aml` entry, preferring one with "manifest" in its name if there are multiple. `Read()` parses it with `Aml.Engine.CAEX.CAEXDocument` to pull module name / CAEX schema version / aspect count for the context line. `ExtractEmbeddedAml()` copies the same entry out to a temp file so it can be handed to the editor's own document view — see "Open in editor" below.
 
+### Flow control (`MtpPluginController`, Core)
+
+`MtpPluginController` owns the plugin's whole flow — activation, auto-login, the remembered container, open, and validate — deliberately free of WPF so it can be unit-tested without a window. Every user-facing effect (pickers, dialogs, progress, launching files, opening the plugin's own windows) goes through the `IPluginUi` boundary; the WPF shell's `WpfPluginUi` is the only implementation, `MtpVerificationPlugin` wires it up, and tests use a fake. `IPluginUi` also exposes `IProgressSink` for reporting status during `RunWithProgress`. Menu-command enablement (`CanOpen`, `CanValidate`) is driven off `IsActive`/`IsLoggedIn` and pushed to the shell via the controller's `StateChanged` event.
+
+Persisted plugin state lives in `PluginSettings` (Core), read/written by `JsonPluginSettingsStore` at `%APPDATA%\Aml.Editor.Plugin.MtpVerification\settings.json`. Three fields: `DontShowOnboardingAgain` (default `false` — the onboarding window opens on every activation until the user checks its own "Don't show this again" checkbox; there is deliberately no menu command to reopen it once suppressed, and no other trigger), `OpenAmlInEditor` and `OpenPdfAfterSave` (the two Behaviour checkboxes in Settings, both default `true`). This is separate from `ICredentialStore`, which holds the Semodia login, not plugin behaviour.
+
 ### Open-in-editor flow
 
-On successful `Open()`, the VM extracts the embedded `.aml` to a temp file and calls back into the WPF shell (`Func<string, string?> openInEditor`), which calls `this.OpenCAEXFile(...)` (from `IEditorCommanding`, contract 4.3.0) to load it into the editor's own document view — separate from this plugin's own docked panel. A non-null return is a human-readable reason it didn't happen ("cancelled", "editor could not open the file", or an exception message); the VM appends it to the status text rather than failing the whole Open flow. This is a comparatively recent addition (see `docs/superpowers/specs/2026-07-21-open-mtp-in-editor-design.md` and the matching plan) — check there before assuming older behavior.
+On a successful `OpenContainer()`, the controller extracts the embedded `.aml` to a temp file and calls `IPluginUi.OpenInEditor(amlPath)`, which the WPF shell implements by calling `this.OpenCAEXFile(...)` (from `IEditorCommanding`, contract 4.3.0) to load it into the editor's own document view. This whole step is gated on the `OpenAmlInEditor` setting — when it's off, `OpenContainer()` returns after remembering the container, with no editor call and no error. The call is reached from the `Open MTP file` menu command (there is no docked-panel button anymore). `OpenInEditor` returns an `EditorOpenResult` (`Opened` / `Cancelled` / `Failed(reason)`); the controller shows an error only on `Failed`, and treats `Cancelled` — the user declining the host's save prompt — as a normal outcome. This is a comparatively recent addition (see `docs/superpowers/specs/2026-07-21-open-mtp-in-editor-design.md` and the matching plan) — check there before assuming older behavior.
 
 ## Plugin Technology Stack
 
@@ -76,9 +82,9 @@ On successful `Open()`, the VM extracts the embedded `.aml` to a temp file and c
 
 ### Key plugin interfaces (`Aml.Editor.Plugin.Contract` / `Aml.Editor.Plugin.WPFBase`)
 
-`MtpVerificationView : PluginViewBase, ISupportsThemes, IEditorCommanding` — the view itself is the integration point:
-- `PluginViewBase` — base class; `DisplayName`, `PackageName`, `CanClose`, docked-panel lifecycle.
-- `ISupportsThemes.OnThemeChanged(ApplicationTheme)` — re-applies the current MahApps/ControlzEx theme (`ControlzEx.Theming.ThemeManager`) to this control's resources on light/dark switch.
+`MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupportsThemes` — no docked view; the plugin is a set of menu commands plus its own windows (onboarding, settings, progress, about):
+- `PluginBase` (from `Aml.Editor.Plugin.Base`) — base class for a view-less plugin; exposes the `commands` collection the menu is built from, `DisplayName`, `PackageName`, and the Activate/Terminate lifecycle. See the SDK's `Aml.Editor.Plugin.Window` example for the same shape.
+- `ISupportsThemes.OnThemeChanged(ApplicationTheme)` — re-applies the current MahApps/ControlzEx theme (`ControlzEx.Theming.ThemeManager`) to whichever of the plugin's own windows are currently open.
 - `IEditorCommanding` — `this.OpenCAEXFile(path, out args)` to load a file into the editor's own document view; `args.Cancelled` reflects the user declining an unsaved-changes prompt.
 
 ## Semodia MTP Verification API
@@ -111,14 +117,16 @@ MacOS: `~/Obsidian/Obsidian`
 
 ## Planning workflow (superpowers)
 
-Non-trivial features go through `superpowers:brainstorming` → `superpowers:writing-plans` before implementation; the resulting specs and plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/` (dated filenames). Check these before assuming a feature's design intent isn't documented anywhere — e.g. the JWT auth migration and the open-in-editor feature both have a spec + plan pair there. `.superpowers/sdd/` holds task briefs/reports from a specific past session, not a directory to write conclusions from.
+Non-trivial features go through `superpowers:brainstorming` → `superpowers:writing-plans` before implementation; the resulting specs and plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/` (dated filenames). Check these before assuming a feature's design intent isn't documented anywhere — e.g. the JWT auth migration, the open-in-editor feature, and the panel-less redesign (`docs/superpowers/specs/2026-07-26-panel-less-redesign-design.md` + `docs/superpowers/plans/2026-07-26-panel-less-redesign.md`) each have a spec + plan pair there. `.superpowers/sdd/` holds task briefs/reports from a specific past session, not a directory to write conclusions from.
 
 ## Manual Sandbox Testing
 
 There is no automated test coverage for the WPF shell — `docs/MANUAL_TEST.md` is the checklist and must be run by hand on Windows after shell/auth/validation changes.
 
 - **Lives outside this repo:** a local clone of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) (present alongside this repo at `../AMLEditorPlugin` if checked out under the same parent). The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` (run it directly, or open the `.sln` in VS 2022 to rebuild). Keep it separate from this repo — it's third-party SDK/example code with its own git history, reusable across other AML plugins.
-- **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick the plugin's `bin\Debug` output folder and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu; if it doesn't auto-dock, activate it from there.
+- **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick the plugin's `bin\Debug` output folder and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu — nothing docks; every command, including Activate, is invoked from that menu.
+
+Deliberately deferred review findings — including a known race between Open and a running validation — are recorded in `docs/KNOWN_GAPS.md`; check it before assuming a rough edge is undiscovered.
 
 ## Installing the Plugin (real AML Editor)
 

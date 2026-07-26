@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Aml.Editor.Plugin.MtpVerification.Core.Models;
 using Aml.Editor.Plugin.MtpVerification.Core.Services;
 using MahApps.Metro.Controls;
 
@@ -7,28 +8,62 @@ namespace Aml.Editor.Plugin.MtpVerification;
 
 public partial class SettingsWindow : MetroWindow
 {
-    private readonly MtpVerificationViewModel _vm;
+    private readonly MtpPluginController _controller;
 
-    public SettingsWindow(MtpVerificationViewModel vm)
+    // Guards OnOpenAmlInEditorChanged/OnOpenPdfAfterSaveChanged against the Checked events the
+    // constructor's own IsChecked assignments raise — without it, opening Settings writes the
+    // settings file twice, and a Save() failure would ShowError (a MessageBox) mid-construction.
+    private readonly bool _initialising = true;
+
+    public SettingsWindow(MtpPluginController controller)
     {
         InitializeComponent();
-        _vm = vm;
+        _controller = controller;
 
         // Must run before anything sets StatusText's colour — this is what puts the
         // MahApps and Status.* brushes into the window's Resources.
         ApplyHostTheme();
 
-        var saved = _vm.GetSavedCredentials();
+        var saved = _controller.GetSavedCredentials();
         if (saved is not null)
         {
             EmailBox.Text = saved.Email;
             PasswordBox.Password = saved.Password;
         }
 
+        OpenAmlInEditorCheck.IsChecked = _controller.OpenAmlInEditor;
+        OpenPdfAfterSaveCheck.IsChecked = _controller.OpenPdfAfterSave;
+
         ForgetButton.IsEnabled = saved is not null;
         UpdateSignInEnabled();
 
+        // Shows the current auth state (logged in / no account / error) the instant the
+        // window opens, rather than leaving the status line blank until the user acts.
+        ShowAuthState();
+        _controller.StateChanged += OnControllerStateChanged;
+        Closed += (_, _) => _controller.StateChanged -= OnControllerStateChanged;
+
+        _initialising = false;
+
         Loaded += OnLoadedFreezeMinimumHeight;
+    }
+
+    /// <summary>
+    /// Live-updates the status line for auth-state changes that happen outside this window's
+    /// own Sign in/Forget buttons — e.g. the plan name arriving after auto-login, or a stale
+    /// window still open when the state changes elsewhere.
+    /// </summary>
+    private void OnControllerStateChanged(object? sender, EventArgs e) => ShowAuthState();
+
+    private void ShowAuthState()
+    {
+        var (message, success) = _controller.AuthState switch
+        {
+            AuthState.LoggedIn => (_controller.AuthMessage ?? "Logged in.", (bool?)true),
+            AuthState.Error => (_controller.AuthMessage ?? "Sign-in failed.", (bool?)false),
+            _ => ("No account signed in.", (bool?)null)
+        };
+        ShowStatus(message, success);
     }
 
     /// <summary>
@@ -45,21 +80,12 @@ public partial class SettingsWindow : MetroWindow
     }
 
     /// <summary>
-    /// Pulls the host editor's current MahApps/ControlzEx theme into this window's own
-    /// resources so both the title bar chrome and the body follow the editor's theme,
-    /// and so the MetroWindow template finds its theme resources even if the host has
-    /// not registered them. Without this, MahApps.Brushes.* resolves to nothing and
-    /// TextBlocks fall back to black.
+    /// Applies the host theme, then the status colours that depend on which theme won.
     /// </summary>
-    private void ApplyHostTheme()
+    internal void ApplyHostTheme()
     {
-        var manager = ControlzEx.Theming.ThemeManager.Current;
-        var theme = Application.Current is null ? null : manager.DetectTheme(Application.Current);
-        theme ??= manager.GetTheme("Light.Blue");
-        if (theme is null) return;
-
-        manager.ChangeTheme(this, Resources, theme);
-        StatusBrushes.ApplyTo(Resources, theme);
+        var theme = WindowTheming.ApplyHostTheme(this);
+        if (theme is not null) StatusBrushes.ApplyTo(Resources, theme);
     }
 
     // TextChanged and PasswordChanged have different delegate types, so they need
@@ -71,6 +97,18 @@ public partial class SettingsWindow : MetroWindow
     private void UpdateSignInEnabled() =>
         SignInButton.IsEnabled = CredentialInputValidator.IsUsable(EmailBox.Text, PasswordBox.Password);
 
+    private void OnOpenAmlInEditorChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initialising) return;
+        _controller.OpenAmlInEditor = OpenAmlInEditorCheck.IsChecked == true;
+    }
+
+    private void OnOpenPdfAfterSaveChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initialising) return;
+        _controller.OpenPdfAfterSave = OpenPdfAfterSaveCheck.IsChecked == true;
+    }
+
     private async void OnSignInClick(object sender, RoutedEventArgs e)
     {
         SetBusy(true);
@@ -78,7 +116,7 @@ public partial class SettingsWindow : MetroWindow
         try
         {
             ShowStatus("Signing in…", null);
-            outcome = await _vm.SaveAndVerifyAsync(EmailBox.Text.Trim(), PasswordBox.Password.Trim());
+            outcome = await _controller.SaveAndVerifyAsync(EmailBox.Text.Trim(), PasswordBox.Password.Trim());
         }
         finally
         {
@@ -90,14 +128,14 @@ public partial class SettingsWindow : MetroWindow
             }
 
             // A successful sign-in means there is now something to forget.
-            ForgetButton.IsEnabled = _vm.GetSavedCredentials() is not null;
+            ForgetButton.IsEnabled = _controller.GetSavedCredentials() is not null;
             UpdateSignInEnabled();
         }
     }
 
     private void OnForgetClick(object sender, RoutedEventArgs e)
     {
-        var outcome = _vm.ClearCredentials();
+        var outcome = _controller.ClearCredentials();
         if (outcome.Success)
         {
             EmailBox.Text = string.Empty;

@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
     Title="MTP Verification — Settings"
-    Icon="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Plugin.png"
+    Icon="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Plugin.png"
     Width="420" MinWidth="380"
     SizeToContent="Height"
     WindowStartupLocation="CenterOwner"
@@ -40,6 +40,16 @@
            degrades to a plain PasswordBox instead of failing to parse. -->
       <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged"
                    Style="{DynamicResource MahApps.Styles.PasswordBox.Revealed}" />
+
+      <TextBlock Style="{StaticResource Settings.Label}" Text="Behaviour:" />
+      <CheckBox x:Name="OpenAmlInEditorCheck" Margin="0,4,0,0"
+                Foreground="{DynamicResource MahApps.Brushes.Text}"
+                Content="Open the MTP's AML in the AML Editor"
+                Checked="OnOpenAmlInEditorChanged" Unchecked="OnOpenAmlInEditorChanged" />
+      <CheckBox x:Name="OpenPdfAfterSaveCheck" Margin="0,6,0,0"
+                Foreground="{DynamicResource MahApps.Brushes.Text}"
+                Content="Open the PDF report after saving"
+                Checked="OnOpenPdfAfterSaveChanged" Unchecked="OnOpenPdfAfterSaveChanged" />
 
       <TextBlock x:Name="StatusText" Style="{StaticResource Settings.Status}" Text="" />
 

@@ -5,6 +5,14 @@ namespace Aml.Editor.Plugin.MtpVerification.Core.Services;
 
 public sealed class LocalPreflightValidator : ILocalPreflightValidator
 {
+    /// <summary>
+    /// Non-blocking by design — the orchestrator lets the server rule on a missing .aml
+    /// entry rather than refusing locally. Callers that need to disqualify a container for
+    /// their own purposes (e.g. <c>OpenContainer</c> refusing to open one) key off this
+    /// constant rather than a duplicated string literal.
+    /// </summary>
+    internal const string NoAmlEntryCode = "LOCAL_NO_AML_ENTRY";
+
     public PreflightResult Validate(string containerPath)
     {
         var diagnostics = new List<Diagnostic>();
@@ -22,6 +30,12 @@ public sealed class LocalPreflightValidator : ILocalPreflightValidator
             return new PreflightResult(diagnostics);
         }
 
+        // A bare .aml file is not a zip container — there is no entry to look for, and the
+        // "is this well-formed AML" check is deferred to IMtpContainerReader.Read, exactly as
+        // it is for a container's embedded .aml.
+        if (string.Equals(Path.GetExtension(containerPath), ".aml", StringComparison.OrdinalIgnoreCase))
+            return new PreflightResult(diagnostics);
+
         try
         {
             using var zip = ZipFile.OpenRead(containerPath);
@@ -29,7 +43,7 @@ public sealed class LocalPreflightValidator : ILocalPreflightValidator
                 e.FullName.EndsWith(".aml", StringComparison.OrdinalIgnoreCase));
             if (!hasAml)
             {
-                diagnostics.Add(new Diagnostic("LOCAL_NO_AML_ENTRY",
+                diagnostics.Add(new Diagnostic(NoAmlEntryCode,
                     "No .aml entry found inside the container.", Blocking: false));
             }
         }
@@ -37,6 +51,14 @@ public sealed class LocalPreflightValidator : ILocalPreflightValidator
         {
             diagnostics.Add(new Diagnostic("LOCAL_NOT_A_ZIP",
                 "File is not a readable ZIP/MTP container.", Blocking: true));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Distinct from LOCAL_NOT_A_ZIP: a locked or permission-denied file is a different
+            // problem for the user than a corrupt one, even though both reach this catch by
+            // failing ZipFile.OpenRead.
+            diagnostics.Add(new Diagnostic("LOCAL_FILE_UNREADABLE",
+                $"File could not be read: {ex.Message}", Blocking: true));
         }
 
         return new PreflightResult(diagnostics);

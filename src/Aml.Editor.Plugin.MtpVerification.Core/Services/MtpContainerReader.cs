@@ -7,24 +7,44 @@ namespace Aml.Editor.Plugin.MtpVerification.Core.Services;
 
 public sealed class MtpContainerReader : IMtpContainerReader
 {
+    public bool IsBareAmlFile(string path) =>
+        string.Equals(Path.GetExtension(path), ".aml", StringComparison.OrdinalIgnoreCase);
+
     public MtpContext Read(string containerPath)
     {
+        if (IsBareAmlFile(containerPath))
+        {
+            try
+            {
+                using var fileStream = File.OpenRead(containerPath);
+                return ParseAml(containerPath, fileStream);
+            }
+            catch (Exception ex) when (ex is not ContainerFormatException)
+            {
+                throw new ContainerFormatException($"Failed to parse AML file: {ex.Message}");
+            }
+        }
+
         using var zip = OpenZip(containerPath);
         var amlEntry = FindAmlEntry(zip);
 
-        CAEXDocument doc;
         try
         {
             using var entryStream = amlEntry.Open();
             using var buffer = new MemoryStream();
             entryStream.CopyTo(buffer);
             buffer.Position = 0;
-            doc = CAEXDocument.LoadFromStream(buffer);
+            return ParseAml(containerPath, buffer);
         }
         catch (Exception ex) when (ex is not ContainerFormatException)
         {
             throw new ContainerFormatException($"Failed to parse embedded AML: {ex.Message}");
         }
+    }
+
+    private static MtpContext ParseAml(string containerPath, Stream amlStream)
+    {
+        var doc = CAEXDocument.LoadFromStream(amlStream);
 
         var firstHierarchy = doc.CAEXFile?.InstanceHierarchy?.FirstOrDefault();
         var moduleName = firstHierarchy?.Name;

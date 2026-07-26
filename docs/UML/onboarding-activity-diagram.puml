@@ -1,0 +1,50 @@
+@startuml onboarding-activity-diagram
+title MTP Verification Plugin — Activation, Onboarding & Validation Flow
+
+start
+
+:User activates plugin;
+:Enable "Open MTP file" and "Settings" menu items;
+
+if (Credentials stored in CredentialsManager?) then (yes)
+  :Attempt auto-login;
+  if (Auto-login succeeded?) then (yes)
+  else (no)
+    :Show login failure popup;
+  endif
+else (no)
+  :Open Onboarding window\n(plugin info / workflow overview,\nwith a "Settings" button);
+endif
+
+if (Already logged in?) then (yes)
+else (no)
+  :User opens Settings and logs in;
+endif
+
+:Enable "Validate" menu item;
+
+if (Is an MTP file already open\n(via "Open MTP file")?) then (yes)
+else (no)
+  :User presses "Validate";
+  :Prompt user to choose an MTP file from disk\n(with toggle: also open in AML Editor);
+  if (Toggle: open in AML Editor?) then (yes)
+    :Open file in AML Editor;
+  else (no)
+  endif
+endif
+
+:Run validation via Semodia API logic;
+:Receive validation response;
+:Prompt user to save result to disk\n(with toggle: open with default PDF viewer);
+
+if (Toggle: open with default PDF viewer?) then (yes)
+  :Open saved report in default PDF viewer;
+else (no)
+endif
+
+:User deactivates plugin;
+:Disable "Open MTP file", "Settings" and "Validate" menu items;
+
+stop
+
+@enduml

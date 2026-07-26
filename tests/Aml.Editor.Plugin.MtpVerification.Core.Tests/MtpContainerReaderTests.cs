@@ -98,4 +98,38 @@ public class MtpContainerReaderTests : IDisposable
 
         Assert.Throws<ContainerFormatException>(() => new MtpContainerReader().ExtractEmbeddedAml(path));
     }
+
+    [Theory]
+    [InlineData("model.aml", true)]
+    [InlineData("Model.AML", true)]
+    [InlineData("module.mtp", false)]
+    [InlineData("module.amlx", false)]
+    [InlineData("module.zip", false)]
+    public void IsBareAmlFile_DetectsExtension(string path, bool expected)
+    {
+        Assert.Equal(expected, new MtpContainerReader().IsBareAmlFile(path));
+    }
+
+    [Fact]
+    public void Read_BareAmlFile_ExtractsContext()
+    {
+        var path = Path.Combine(_dir, "direct.aml");
+        File.WriteAllText(path, MinimalAml);
+
+        var ctx = new MtpContainerReader().Read(path);
+
+        Assert.Equal(path, ctx.ContainerPath);
+        Assert.Equal("TestModule", ctx.ModuleName);
+        Assert.Equal(2, ctx.AspectCount);
+        Assert.False(string.IsNullOrEmpty(ctx.CaexVersion));
+    }
+
+    [Fact]
+    public void Read_BareAmlFile_Malformed_Throws()
+    {
+        var path = Path.Combine(_dir, "bad-direct.aml");
+        File.WriteAllText(path, "<not-caex></nope>");
+
+        Assert.Throws<ContainerFormatException>(() => new MtpContainerReader().Read(path));
+    }
 }
