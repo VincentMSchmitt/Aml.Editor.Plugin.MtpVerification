@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
-using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 using Aml.Editor.Plugin.Base;
 using Aml.Editor.Plugin.Contracts;
 using Aml.Editor.Plugin.Contracts.Commanding;
@@ -15,7 +17,7 @@ namespace Aml.Editor.Plugin.MtpVerification;
 /// is why it derives from PluginBase rather than PluginViewBase. See the SDK's
 /// Aml.Editor.Plugin.Window example for the same shape.
 /// </summary>
-public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupportsThemes, INotifyAMLDocumentLoad
+public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupportsThemes, INotifyAMLDocumentLoad, IToolBarIntegration
 {
     private static readonly HttpClient Http = new()
     {
@@ -27,6 +29,7 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
     private readonly RelayCommand _openCommand;
     private readonly AsyncRelayCommand _validateCommand;
     private readonly RelayCommand _settingsCommand;
+    private readonly List<PluginCommand> _toolBarCommands;
 
     public MtpVerificationPlugin()
     {
@@ -77,6 +80,61 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
             CommandToolTip = "About MTP Verification",
             Command = new RelayCommand(_ui.OpenAbout)
         });
+
+        _toolBarCommands = new List<PluginCommand>
+        {
+            new PluginCommand
+            {
+                CommandName = "Open MTP file",
+                CommandToolTip = "Open an MTP container and load its AML into the editor",
+                CommandButtonContent = new TextBlock { Text = "Open MTP file" },
+                Command = _openCommand,
+                CommandIcon = LoadIcon("OpenIcon.png")
+            },
+            new PluginCommand
+            {
+                CommandName = "Validate",
+                CommandToolTip = "Validate the open MTP container against the Semodia MTP Platform",
+                CommandButtonContent = new TextBlock { Text = "Validate" },
+                Command = _validateCommand,
+                CommandIcon = LoadIcon("ValidateIcon.png")
+            }
+        };
+    }
+
+    /// <summary>
+    /// Loads a bundled toolbar icon PNG by pack URI — the same pattern AboutWindow.xaml already
+    /// uses for Plugin.png/Semodia.png/Hochschule_Pforzheim.png, just invoked from code instead
+    /// of XAML. PluginCommand.CommandIcon (Aml.Editor.Plugin.Contract 4.3.0) is declared as
+    /// BitmapImage specifically, not the more general ImageSource — confirmed via reflection
+    /// against the compiled contract DLL. An earlier version of this method tried to resolve
+    /// icons directly out of Aml.Skins's Icons.xaml resource dictionary by key, but every entry
+    /// there is a DrawingImage (a sibling of BitmapImage under ImageSource, not a subtype), so
+    /// that cast always returned null. This loads pre-rendered PNGs bundled with the plugin
+    /// itself instead (Assets/OpenIcon.png, Assets/ValidateIcon.png — picked up by the existing
+    /// "Assets\*.png" Resource glob in the csproj). Returns null (rather than throwing) if the
+    /// pack-URI resolution fails at runtime — e.g. EndInit() raising IOException or
+    /// FileNotFoundException for a missing/corrupt asset — so a bad icon degrades one toolbar
+    /// button (the host falls back to CommandButtonContent text) instead of failing the whole
+    /// plugin's construction.
+    /// </summary>
+    private static BitmapImage? LoadIcon(string assetFileName)
+    {
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.UriSource = new Uri(
+                $"pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/{assetFileName}");
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     public override bool IsReactive => false;
@@ -85,12 +143,18 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
 
     public override string PackageName => "Aml.Editor.Plugin.MtpVerification";
 
+    public List<PluginCommand> ToolBarCommands => _toolBarCommands;
+
     public CommandExecution EditorCommand { get; set; } = null!;
 
     /// <summary>
-    /// Fires on every editor open/switch, including the echo of our own OpenInEditor calls,
-    /// gated only by IsActive (not IsReactive) — see MtpPluginController.OnEditorDocumentChanged
-    /// for how that echo is distinguished from an unrelated document.
+    /// Per the SDK's own contract docs (Aml.Editor.Plugin.Contract.xml on
+    /// IAMLEditorPlugin.ChangeAMLFilePath), the host only calls this when IsReactive is true.
+    /// This plugin deliberately stays non-reactive, so the real AML Editor never calls this —
+    /// confirmed via real-host evidence (debug.log showed zero calls across two separate
+    /// repros, including the plugin's own OpenCAEXFile-triggered loads). DocumentLoaded below,
+    /// from INotifyAMLDocumentLoad, is not IsReactive-gated and is the hook actually in use.
+    /// This override is kept only because it's part of the base class surface.
     /// </summary>
     public override void ChangeAMLFilePath(string amlFilePath) => _controller.OnEditorDocumentChanged(amlFilePath);
 
@@ -103,7 +167,14 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
     public event EventHandler<CAEXDocument>? IsDocumentLoaded;
 #pragma warning restore CS0067
 
-    public void DocumentLoaded(CAEXDocument document) { }
+    /// <summary>
+    /// Fires whenever a document is loaded into the editor, including a direct File > Open of a
+    /// bare .aml file — the case this plugin actually needs it for, to adopt that file as the
+    /// thing Validate will submit next. Unlike ChangeAMLFilePath, INotifyAMLDocumentLoad members
+    /// are not gated by IsReactive, so — pending real-host confirmation — this should fire
+    /// reliably where ChangeAMLFilePath did not.
+    /// </summary>
+    public void DocumentLoaded(CAEXDocument document) => _controller.OnEditorDocumentChanged(document?.FilePath);
 
     /// <summary>
     /// Fires whenever the editor's active document closes, independent of IsActive/IsReactive —
