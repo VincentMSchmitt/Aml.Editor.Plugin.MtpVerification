@@ -27,6 +27,7 @@ public partial class OnboardingWindow : MetroWindow
         bool dontShowAgain, Action<bool> setDontShowAgain)
     {
         InitializeComponent();
+        VersionRun.Text = PluginVersion.Current;
         _openSettings = openSettings;
         _canOpenSettings = canOpenSettings;
         _setDontShowAgain = setDontShowAgain;

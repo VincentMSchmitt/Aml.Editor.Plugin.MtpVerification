@@ -20,13 +20,20 @@ public sealed class SemodiaMtpClient : ISemodiaMtpClient
     public async Task<string> ValidateAsync(Stream container, string fileName, string jwt, CancellationToken ct)
     {
         using var form = new MultipartFormDataContent();
-        var fileContent = new StreamContent(container);
         // The API accepts either a bare .aml file (application/xml) or an .mtp/.amlx zip
         // container (application/mtp) on this same endpoint — see the MIME type table at
         // dev.mtp.semodia.com/docs/validate-mtp/.
-        var contentType = Path.GetExtension(fileName).Equals(".aml", StringComparison.OrdinalIgnoreCase)
-            ? "application/xml"
-            : "application/mtp";
+        var isBareAml = Path.GetExtension(fileName).Equals(".aml", StringComparison.OrdinalIgnoreCase);
+        var contentType = isBareAml ? "application/xml" : "application/mtp";
+
+        // Confirmed against the live API: a leading UTF-8 BOM before the XML declaration made
+        // the validator reject an otherwise well-formed bare .aml with "does not have a valid
+        // XML declaration or CAEXFile root element" — a very common export artifact from the
+        // AML Editor itself. Only strips for the bare-.aml path; zip container bytes are never
+        // touched here.
+        if (isBareAml) container = await SkipLeadingUtf8BomAsync(container, ct).ConfigureAwait(false);
+
+        var fileContent = new StreamContent(container);
         fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         form.Add(fileContent, "mtpUpload", fileName);
 
@@ -58,6 +65,22 @@ public sealed class SemodiaMtpClient : ISemodiaMtpClient
         ThrowForStatus(response.StatusCode);
 
         return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Buffers the stream fully and drops a leading UTF-8 BOM (EF BB BF) if present. Bare .aml
+    /// uploads are XML text, not the multi-megabyte zip containers this client also handles, so
+    /// buffering in memory is simple and safe — reading via a seek-and-restore instead would
+    /// still require buffering for non-seekable callers anyway.
+    /// </summary>
+    private static async Task<Stream> SkipLeadingUtf8BomAsync(Stream stream, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, ct).ConfigureAwait(false);
+        var bytes = buffer.ToArray();
+        var hasBom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        var offset = hasBom ? 3 : 0;
+        return new MemoryStream(bytes, offset, bytes.Length - offset, writable: false);
     }
 
     private static void ThrowForStatus(HttpStatusCode status)

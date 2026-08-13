@@ -11,6 +11,7 @@ public partial class AboutWindow : MetroWindow
     public AboutWindow()
     {
         InitializeComponent();
+        VersionRun.Text = PluginVersion.Current;
 
         // Clamp to the work area. At the XAML-declared Height="600" this rarely fires, but
         // it remains the only guard against an off-screen title bar on a heavily DPI-scaled

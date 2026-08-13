@@ -66,7 +66,7 @@ public sealed class MtpContainerReader : IMtpContainerReader
         using var zip = OpenZip(containerPath);
         var amlEntry = FindAmlEntry(zip);
 
-        var tempPath = Path.Combine(Path.GetTempPath(), $"mtp-aml-{Guid.NewGuid():N}.aml");
+        var tempPath = TempAmlWorkspace.CreateFilePath();
         using var entryStream = amlEntry.Open();
         using var fileStream = File.Create(tempPath);
         entryStream.CopyTo(fileStream);

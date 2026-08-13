@@ -118,15 +118,21 @@ public class MtpPluginControllerActivationTests
     }
 
     [Fact]
-    public async Task Auto_login_succeeds_and_enables_validation()
+    public async Task Auto_login_succeeds_but_validation_stays_disabled_until_a_container_is_open()
     {
         var auth = new StubAuth();
-        var controller = Build(new FakePluginUi(), new InMemorySettingsStore(), StoreWith(), auth);
+        var ui = new FakePluginUi();
+        var controller = Build(ui, new InMemorySettingsStore(), StoreWith(), auth);
 
         await controller.ActivateAsync();
 
         Assert.Equal(1, auth.LoginCount);
         Assert.True(controller.IsLoggedIn);
+        Assert.False(controller.CanValidate);
+
+        ui.ContainerPicks.Enqueue("a.mtp");
+        controller.OpenContainer();
+
         Assert.True(controller.CanValidate);
     }
 
@@ -216,14 +222,12 @@ public class MtpPluginControllerActivationTests
         var settings = new InMemorySettingsStore();
         var controller = Build(new FakePluginUi(), settings, new InMemoryCredentialStore(), new StubAuth());
 
-        controller.OpenAmlInEditor = false;
         controller.OpenPdfAfterSave = false;
         controller.DontShowOnboardingAgain = true;
 
-        Assert.False(settings.Current.OpenAmlInEditor);
         Assert.False(settings.Current.OpenPdfAfterSave);
         Assert.True(settings.Current.DontShowOnboardingAgain);
-        Assert.Equal(3, settings.SaveCount);
+        Assert.Equal(2, settings.SaveCount);
     }
 
     [Fact]
@@ -239,18 +243,24 @@ public class MtpPluginControllerActivationTests
     }
 
     [Fact]
-    public async Task Signing_in_through_settings_enables_validation()
+    public async Task Signing_in_through_settings_enables_validation_once_a_container_is_open()
     {
         var credentials = new InMemoryCredentialStore();
-        var controller = Build(new FakePluginUi(), new InMemorySettingsStore(), credentials, new StubAuth());
+        var ui = new FakePluginUi();
+        var controller = Build(ui, new InMemorySettingsStore(), credentials, new StubAuth());
         await controller.ActivateAsync();
 
         var outcome = await controller.SaveAndVerifyAsync("a@b.c", "pw");
 
         Assert.True(outcome.Success);
         Assert.Contains("Personal Pro", outcome.Message);
-        Assert.True(controller.CanValidate);
+        Assert.False(controller.CanValidate);
         Assert.NotNull(credentials.GetCredentials());
+
+        ui.ContainerPicks.Enqueue("a.mtp");
+        controller.OpenContainer();
+
+        Assert.True(controller.CanValidate);
     }
 
     [Fact]
@@ -270,8 +280,12 @@ public class MtpPluginControllerActivationTests
     public async Task Clearing_credentials_signs_the_user_out()
     {
         var credentials = StoreWith();
-        var controller = Build(new FakePluginUi(), new InMemorySettingsStore(), credentials, new StubAuth());
+        var ui = new FakePluginUi();
+        var controller = Build(ui, new InMemorySettingsStore(), credentials, new StubAuth());
         await controller.ActivateAsync();
+        ui.ContainerPicks.Enqueue("a.mtp");
+        controller.OpenContainer();
+        Assert.True(controller.CanValidate); // sanity: enabled before sign-out
 
         var outcome = controller.ClearCredentials();
 
@@ -298,13 +312,18 @@ public class MtpPluginControllerActivationTests
     {
         var planTcs = new TaskCompletionSource<string>();
         var auth = new StubAuth(planTask: planTcs.Task);
-        var controller = Build(new FakePluginUi(), new InMemorySettingsStore(), StoreWith(), auth);
+        var ui = new FakePluginUi();
+        var controller = Build(ui, new InMemorySettingsStore(), StoreWith(), auth);
         var raisedAfterPlanArrived = 0;
 
         await controller.ActivateAsync();
 
         Assert.Equal(AuthState.LoggedIn, controller.AuthState);
         Assert.Null(controller.PlanName);
+        Assert.False(controller.CanValidate);
+
+        ui.ContainerPicks.Enqueue("a.mtp");
+        controller.OpenContainer();
         Assert.True(controller.CanValidate);
 
         controller.StateChanged += (_, _) => raisedAfterPlanArrived++;

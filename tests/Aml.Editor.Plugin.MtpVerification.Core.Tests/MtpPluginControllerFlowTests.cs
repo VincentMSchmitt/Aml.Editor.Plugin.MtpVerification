@@ -152,24 +152,6 @@ public class MtpPluginControllerFlowTests : IDisposable
     }
 
     [Fact]
-    public void Open_still_opens_the_editor_when_the_toggle_is_off()
-    {
-        // The OpenAmlInEditor toggle only gates the implicit open Validate does when nothing
-        // is remembered yet — the explicit Open MTP file command always opens in the editor.
-        var ui = new FakePluginUi();
-        ui.ContainerPicks.Enqueue(Path_("a.mtp"));
-        var reader = new StubReader();
-        var controller = Build(ui, reader, new StubOrchestrator(),
-            new PluginSettings { DontShowOnboardingAgain = true, OpenAmlInEditor = false });
-
-        var opened = controller.OpenContainer();
-
-        Assert.True(opened);
-        Assert.Equal(new[] { Path_("a.mtp") }, reader.ExtractCalls);
-        Assert.Single(ui.EditorOpens);
-    }
-
-    [Fact]
     public async Task Open_rejects_a_container_whose_embedded_aml_does_not_parse_and_remembers_nothing()
     {
         var ui = new FakePluginUi();
@@ -185,9 +167,8 @@ public class MtpPluginControllerFlowTests : IDisposable
         Assert.Empty(reader.ExtractCalls);
         Assert.Empty(ui.EditorOpens);
 
-        // Nothing was remembered, so a subsequent Validate falls back to the picker again
-        // rather than resubmitting the rejected file.
-        ui.ContainerPicks.Enqueue(null);
+        // Nothing was remembered, so Validate stays disabled and does nothing if called anyway.
+        Assert.False(controller.CanValidate);
         await controller.ValidateAsync();
 
         Assert.Equal(0, orchestrator.ValidateCount);
@@ -208,33 +189,26 @@ public class MtpPluginControllerFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Validate_implicit_open_skips_the_editor_when_the_toggle_is_off()
+    public async Task A_spurious_document_unloaded_right_after_open_does_not_invalidate_the_container()
     {
+        // Regression test (real-host evidence, not speculation): the real AML Editor fires
+        // DocumentUnLoaded as a side effect of its own document-swap machinery immediately
+        // after our own OpenInEditor call returns — not only on a genuine user-driven close.
+        // ChangeAMLFilePath never fires at all for this flow in the real host. The first
+        // DocumentUnLoaded right after our own open must be treated as noise from that open,
+        // not as "the user closed everything."
         var ui = new FakePluginUi();
         ui.ContainerPicks.Enqueue(Path_("a.mtp"));
-        var reader = new StubReader();
-        var controller = Build(ui, reader, new StubOrchestrator(),
-            new PluginSettings { DontShowOnboardingAgain = true, OpenAmlInEditor = false });
-
-        await controller.ValidateAsync();
-
-        Assert.Empty(reader.ExtractCalls);
-        Assert.Empty(ui.EditorOpens);
-    }
-
-    [Fact]
-    public async Task Validate_rejects_a_bad_file_without_ever_submitting_it()
-    {
-        var ui = new FakePluginUi();
-        ui.ContainerPicks.Enqueue(Path_("bad.mtp"));
-        var reader = new StubReader { ReadThrows = new ContainerFormatException("garbage") };
         var orchestrator = new StubOrchestrator();
-        var controller = Build(ui, reader, orchestrator);
+        var controller = Build(ui, new StubReader(), orchestrator);
+        await controller.ActivateAsync();
 
+        controller.OpenContainer();
+        controller.OnEditorDocumentClosed();
+
+        Assert.True(controller.CanValidate);
         await controller.ValidateAsync();
-
-        Assert.Equal(0, orchestrator.ValidateCount);
-        Assert.Contains(ui.Errors, e => e.Contains("garbage"));
+        Assert.Equal(1, orchestrator.ValidateCount);
     }
 
     [Fact]
@@ -245,9 +219,15 @@ public class MtpPluginControllerFlowTests : IDisposable
         var orchestrator = new StubOrchestrator();
         var controller = Build(ui, new StubReader(), orchestrator);
         controller.OpenContainer();
+        // The first DocumentUnLoaded right after our own open is noise from that open (see
+        // A_spurious_document_unloaded_right_after_open_does_not_invalidate_the_container) —
+        // consume it here so the *next* close genuinely represents the user closing the
+        // document afterwards.
+        controller.OnEditorDocumentClosed();
 
         controller.OnEditorDocumentClosed();
-        ui.ContainerPicks.Enqueue(null); // Validate should fall back to a fresh picker
+
+        Assert.False(controller.CanValidate);
         await controller.ValidateAsync();
 
         Assert.Equal(0, orchestrator.ValidateCount);
@@ -263,9 +243,12 @@ public class MtpPluginControllerFlowTests : IDisposable
         var controller = Build(ui, reader, orchestrator);
 
         controller.OpenContainer();
-        // The editor's own callback echoes back the exact temp path OpenInEditor was called
-        // with — StubReader.ExtractEmbeddedAml returns "{path}.aml".
-        controller.OnEditorDocumentChanged(Path_("a.mtp") + ".aml");
+        // Regression check for the real-world bug: the host's echoed path (sourced from
+        // Aml.Engine's own CAEXDocument.FilePath) is not guaranteed to match the temp path we
+        // handed to OpenInEditor byte-for-byte. The very first ChangeAMLFilePath call after our
+        // own open must be swallowed as "our own echo" regardless of what path it carries — not
+        // just when it happens to match exactly.
+        controller.OnEditorDocumentChanged(Path_("totally-different-path-from-aml-engine.aml"));
 
         Assert.Empty(ui.Errors);
         // The remembered container must still be usable — Validate should not re-prompt.
@@ -283,13 +266,39 @@ public class MtpPluginControllerFlowTests : IDisposable
         var orchestrator = new StubOrchestrator();
         var controller = Build(ui, reader, orchestrator);
         controller.OpenContainer();
+        // The first ChangeAMLFilePath after our own open is always the echo of that open (see
+        // Our_own_editor_open_does_not_self_invalidate_via_ChangeAMLFilePath) — consume it here
+        // so the *next* call genuinely represents the user switching documents afterwards.
+        controller.OnEditorDocumentChanged(Path_("a.mtp") + ".aml");
 
         controller.OnEditorDocumentChanged(Path_("completely-unrelated.txt"));
-        ui.ContainerPicks.Enqueue(null);
+
+        Assert.False(controller.CanValidate);
         await controller.ValidateAsync();
 
-        Assert.Empty(ui.ContainerPicks);
         Assert.Equal(0, orchestrator.ValidateCount);
+    }
+
+    [Fact]
+    public async Task An_empty_echoed_path_right_after_open_does_not_invalidate_the_container()
+    {
+        // Regression test: if Aml.Engine ever echoes back an empty/unset FilePath for the
+        // just-loaded document (rather than the path we extracted to), the old exact-path-match
+        // guard would treat it as "not our echo", IsBareAmlFile("") would reject the adoption
+        // fallback too, and the container would be wiped right after a successful Open MTP file.
+        var ui = new FakePluginUi();
+        ui.ContainerPicks.Enqueue(Path_("a.mtp"));
+        var reader = new StubReader();
+        var orchestrator = new StubOrchestrator();
+        var controller = Build(ui, reader, orchestrator);
+        await controller.ActivateAsync();
+
+        controller.OpenContainer();
+        controller.OnEditorDocumentChanged(string.Empty);
+
+        Assert.True(controller.CanValidate);
+        await controller.ValidateAsync();
+        Assert.Equal(1, orchestrator.ValidateCount);
     }
 
     [Fact]
@@ -312,16 +321,16 @@ public class MtpPluginControllerFlowTests : IDisposable
     public async Task An_unparseable_directly_opened_aml_file_is_not_adopted()
     {
         var ui = new FakePluginUi();
-        ui.ContainerPicks.Enqueue(null);
         var reader = new StubReader { ReadThrows = new ContainerFormatException("bad AML") };
         var orchestrator = new StubOrchestrator();
         var controller = Build(ui, reader, orchestrator);
 
         controller.OnEditorDocumentChanged(Path_("direct.aml"));
+
+        Assert.False(controller.CanValidate);
         await controller.ValidateAsync();
 
         Assert.Equal(0, orchestrator.ValidateCount);
-        Assert.Empty(ui.ContainerPicks); // the queued null pick was consumed, i.e. the picker did run
     }
 
     [Fact]
@@ -367,31 +376,18 @@ public class MtpPluginControllerFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Validate_picks_a_container_first_when_none_is_remembered()
-    {
-        var ui = new FakePluginUi();
-        ui.ContainerPicks.Enqueue(Path_("a.mtp"));
-        ui.SaveTargetPicks.Enqueue(Path_("report.pdf"));
-        var orchestrator = new StubOrchestrator();
-        var controller = Build(ui, new StubReader(), orchestrator);
-
-        await controller.ValidateAsync();
-
-        Assert.Equal(1, orchestrator.ValidateCount);
-        Assert.Single(ui.EditorOpens);
-    }
-
-    [Fact]
-    public async Task Validate_aborts_silently_when_the_container_picker_is_cancelled()
+    public async Task Validate_does_nothing_when_no_container_is_open()
     {
         var ui = new FakePluginUi();
         var orchestrator = new StubOrchestrator();
         var controller = Build(ui, new StubReader(), orchestrator);
 
+        Assert.False(controller.CanValidate);
         await controller.ValidateAsync();
 
         Assert.Equal(0, orchestrator.ValidateCount);
         Assert.Empty(ui.Errors);
+        Assert.Empty(ui.EditorOpens);
     }
 
     [Fact]
@@ -403,6 +399,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         ui.SaveTargetPicks.Enqueue(target);
         var controller = Build(ui, new StubReader(), new StubOrchestrator());
         await controller.ActivateAsync();
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -421,6 +418,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         ui.SaveTargetPicks.Enqueue(Path_("report.pdf"));
         var controller = Build(ui, new StubReader(), new StubOrchestrator(),
             new PluginSettings { DontShowOnboardingAgain = true, OpenPdfAfterSave = false });
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -433,6 +431,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         var ui = new FakePluginUi();
         ui.ContainerPicks.Enqueue(Path_("a.mtp"));
         var controller = Build(ui, new StubReader(), new StubOrchestrator());
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -449,6 +448,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         var outcome = new ValidationOutcome(false, Array.Empty<Diagnostic>(), "r1", new byte[] { 9 }, true);
         var controller = Build(ui, new StubReader(), new StubOrchestrator(outcome));
         await controller.ActivateAsync();
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -466,6 +466,7 @@ public class MtpPluginControllerFlowTests : IDisposable
             null, null, false);
         var controller = Build(ui, new StubReader(), new StubOrchestrator(outcome));
         await controller.ActivateAsync();
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -481,6 +482,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         var outcome = new ValidationOutcome(false, Array.Empty<Diagnostic>(), "r42", null, false);
         var controller = Build(ui, new StubReader(), new StubOrchestrator(outcome));
         await controller.ActivateAsync();
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -493,6 +495,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         var ui = new FakePluginUi { CancelProgress = true };
         ui.ContainerPicks.Enqueue(Path_("a.mtp"));
         var controller = Build(ui, new StubReader(), new StubOrchestrator());
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -507,6 +510,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         ui.ContainerPicks.Enqueue(Path_("a.mtp"));
         var controller = Build(ui, new StubReader(),
             new StubOrchestrator(throws: new RemoteValidationException("500 from the platform")));
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -520,6 +524,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         ui.ContainerPicks.Enqueue(Path_("a.mtp"));
         var controller = Build(ui, new StubReader(),
             new StubOrchestrator(throws: new AuthenticationException("no stored login")));
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 
@@ -533,6 +538,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         ui.ContainerPicks.Enqueue(Path_("MyModule.mtp"));
         ui.SaveTargetPicks.Enqueue(Path_("report.pdf"));
         var controller = Build(ui, new StubReader(), new StubOrchestrator());
+        controller.OpenContainer();
 
         await controller.ValidateAsync();
 

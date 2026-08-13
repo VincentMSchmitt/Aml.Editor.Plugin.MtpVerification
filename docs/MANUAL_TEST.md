@@ -7,8 +7,8 @@ the open/validate flows.
 ## Setup
 
 1. `dotnet pack src/Aml.Editor.Plugin.MtpVerification -c Debug`
-2. Launch `../AMLEditorPlugin/PlugInDevelopment_V8/build/Debug/net8.0-windows/Aml.Editor.Plugin.Sandbox.exe`
-   (a prebuilt sandbox host; rebuild it from the `.sln` in VS 2022 if it's missing or stale).
+2. Launch `../References/AML Foundation/Aml.Editor.Plugin.Sdk/PlugInDevelopment_V8/Aml.Editor.Plugin.Sandbox/build/Debug/net8.0-windows/Aml.Editor.Plugin.Sandbox.exe`
+   (a prebuilt sandbox host; if it's missing or stale, rebuild with `dotnet build Aml.Editor.Plugin.Sandbox.csproj` from that project's folder — its `.sln` was removed as part of `References/` cleanup, but the `.csproj` builds fine standalone).
 3. This sandbox build has no "Plugin Manager" UI — the gear icon top-right opens a folder picker
    instead. Pick this plugin's `bin\Debug` output folder; it recursively finds the `.nupkg`, then
    the matching `.dll` alongside it, and loads immediately — no separate Update/Install step.

@@ -15,7 +15,6 @@ public sealed class InMemorySettingsStore : IPluginSettingsStore
     public PluginSettings Load() => new()
     {
         DontShowOnboardingAgain = Current.DontShowOnboardingAgain,
-        OpenAmlInEditor = Current.OpenAmlInEditor,
         OpenPdfAfterSave = Current.OpenPdfAfterSave
     };
 

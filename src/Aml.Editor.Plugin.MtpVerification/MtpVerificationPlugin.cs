@@ -89,7 +89,7 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
                 CommandToolTip = "Open an MTP container and load its AML into the editor",
                 CommandButtonContent = new TextBlock { Text = "Open MTP file" },
                 Command = _openCommand,
-                CommandIcon = LoadIcon("OpenIcon.png")
+                CommandIcon = LoadIcon("Open_MTP.png")
             },
             new PluginCommand
             {
@@ -97,7 +97,7 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
                 CommandToolTip = "Validate the open MTP container against the Semodia MTP Platform",
                 CommandButtonContent = new TextBlock { Text = "Validate" },
                 Command = _validateCommand,
-                CommandIcon = LoadIcon("ValidateIcon.png")
+                CommandIcon = LoadIcon("Validate_MTP.png")
             }
         };
     }
@@ -111,7 +111,7 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
     /// icons directly out of Aml.Skins's Icons.xaml resource dictionary by key, but every entry
     /// there is a DrawingImage (a sibling of BitmapImage under ImageSource, not a subtype), so
     /// that cast always returned null. This loads pre-rendered PNGs bundled with the plugin
-    /// itself instead (Assets/OpenIcon.png, Assets/ValidateIcon.png — picked up by the existing
+    /// itself instead (Assets/Open_MTP.png, Assets/Validate_MTP.png — picked up by the existing
     /// "Assets\*.png" Resource glob in the csproj). Returns null (rather than throwing) if the
     /// pack-URI resolution fails at runtime — e.g. EndInit() raising IOException or
     /// FileNotFoundException for a missing/corrupt asset — so a bad icon degrades one toolbar
@@ -182,7 +182,7 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
     /// </summary>
     public void DocumentUnLoaded() => _controller.OnEditorDocumentClosed();
 
-    public void ApplicationClose() { }
+    public void ApplicationClose() => _controller.OnApplicationClose();
 
     protected override void ActivateCommandExecute(object parameter)
     {

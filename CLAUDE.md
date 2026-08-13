@@ -59,13 +59,17 @@ MTP/AMLX containers are ZIPs. `FindAmlEntry` picks the `.aml` entry, preferring 
 
 ### Flow control (`MtpPluginController`, Core)
 
-`MtpPluginController` owns the plugin's whole flow — activation, auto-login, the remembered container, open, and validate — deliberately free of WPF so it can be unit-tested without a window. Every user-facing effect (pickers, dialogs, progress, launching files, opening the plugin's own windows) goes through the `IPluginUi` boundary; the WPF shell's `WpfPluginUi` is the only implementation, `MtpVerificationPlugin` wires it up, and tests use a fake. `IPluginUi` also exposes `IProgressSink` for reporting status during `RunWithProgress`. Menu-command enablement (`CanOpen`, `CanValidate`) is driven off `IsActive`/`IsLoggedIn` and pushed to the shell via the controller's `StateChanged` event.
+`MtpPluginController` owns the plugin's whole flow — activation, auto-login, the remembered container, open, and validate — deliberately free of WPF so it can be unit-tested without a window. Every user-facing effect (pickers, dialogs, progress, launching files, opening the plugin's own windows) goes through the `IPluginUi` boundary; the WPF shell's `WpfPluginUi` is the only implementation, `MtpVerificationPlugin` wires it up, and tests use a fake. `IPluginUi` also exposes `IProgressSink` for reporting status during `RunWithProgress`. Menu-command enablement (`CanOpen`, `CanValidate`) is driven off `IsActive`/`IsLoggedIn`/a remembered container and pushed to the shell via the controller's `StateChanged` event — see "Container lifecycle" below for `CanValidate`'s extra gate.
 
-Persisted plugin state lives in `PluginSettings` (Core), read/written by `JsonPluginSettingsStore` at `%APPDATA%\Aml.Editor.Plugin.MtpVerification\settings.json`. Three fields: `DontShowOnboardingAgain` (default `false` — the onboarding window opens on every activation until the user checks its own "Don't show this again" checkbox; there is deliberately no menu command to reopen it once suppressed, and no other trigger), `OpenAmlInEditor` and `OpenPdfAfterSave` (the two Behaviour checkboxes in Settings, both default `true`). This is separate from `ICredentialStore`, which holds the Semodia login, not plugin behaviour.
+Persisted plugin state lives in `PluginSettings` (Core), read/written by `JsonPluginSettingsStore` at `%APPDATA%\Aml.Editor.Plugin.MtpVerification\settings.json`. Two fields: `DontShowOnboardingAgain` (default `false` — the onboarding window opens on every activation until the user checks its own "Don't show this again" checkbox; there is deliberately no menu command to reopen it once suppressed, and no other trigger) and `OpenPdfAfterSave` (the one remaining Behaviour checkbox in Settings, default `true`). This is separate from `ICredentialStore`, which holds the Semodia login, not plugin behaviour.
+
+### Container lifecycle and `CanValidate`
+
+`_containerPath` (private, in-memory only — never persisted) is the single source of truth for "the file Validate will submit next." `CanValidate` requires it to be non-null in addition to `IsActive`/`IsLoggedIn`, so **Validate is disabled until a container has been opened** — it never picks a file itself. The only way to set it is the explicit `Open MTP file` command (`OpenContainer()` → `PickAndRememberContainer()`, gated by local preflight plus a real parse of the embedded/bare AML) or passively adopting a bare `.aml` the user opened directly via the editor's own File > Open (`OnEditorDocumentChanged` → `TryAdoptDirectAmlFile`). It's cleared on deactivation, on the editor's document-closed callback, or when the editor switches to something unrecognized. Every mutation site calls `RaiseStateChanged()` so the menu's `CanExecuteChanged` stays in sync — if you add a new place that sets or clears `_containerPath`, raise it there too.
 
 ### Open-in-editor flow
 
-On a successful `OpenContainer()`, the controller extracts the embedded `.aml` to a temp file and calls `IPluginUi.OpenInEditor(amlPath)`, which the WPF shell implements by calling `this.OpenCAEXFile(...)` (from `IEditorCommanding`, contract 4.3.0) to load it into the editor's own document view. This whole step is gated on the `OpenAmlInEditor` setting — when it's off, `OpenContainer()` returns after remembering the container, with no editor call and no error. The call is reached from the `Open MTP file` menu command (there is no docked-panel button anymore). `OpenInEditor` returns an `EditorOpenResult` (`Opened` / `Cancelled` / `Failed(reason)`); the controller shows an error only on `Failed`, and treats `Cancelled` — the user declining the host's save prompt — as a normal outcome. This is a comparatively recent addition (see `docs/superpowers/specs/2026-07-21-open-mtp-in-editor-design.md` and the matching plan) — check there before assuming older behavior.
+On a successful `OpenContainer()`, the controller extracts the embedded `.aml` to a temp file and unconditionally calls `IPluginUi.OpenInEditor(amlPath)`, which the WPF shell implements by calling `this.OpenCAEXFile(...)` (from `IEditorCommanding`, contract 4.3.0) to load it into the editor's own document view. The call is reached from the `Open MTP file` menu command (there is no docked-panel button anymore). `OpenInEditor` returns an `EditorOpenResult` (`Opened` / `Cancelled` / `Failed(reason)`); the controller shows an error only on `Failed`, and treats `Cancelled` — the user declining the host's save prompt — as a normal outcome. This is a comparatively recent addition (see `docs/superpowers/specs/2026-07-21-open-mtp-in-editor-design.md` and the matching plan) — check there before assuming older behavior. There used to be an `OpenAmlInEditor` setting gating an implicit picker inside `ValidateAsync`; both were removed once Validate stopped being able to open files itself (see git history around this change, not an older spec — this postdates the specs above).
 
 ## Plugin Technology Stack
 
@@ -93,7 +97,7 @@ On a successful `OpenContainer()`, the controller extracts the embedded `.aml` t
 **Auth:** email + password login → JWT (see "Auth reality" above)
 **Validate:** submit container → `reportId`; **export:** poll `reportId` until the PDF report is ready (see backoff schedule above)
 
-Full API schema / domain background: see the Obsidian note "07_SEMODIA_MTP_API" in the Second Brain below. Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth over older written specs when they disagree — this API has changed shape at least twice (see `docs/2026-07-08-jwt-billing-auth-bug-report.md` and the `git log` around the JWT rewrite).
+Full API schema / domain background: see the Obsidian note `Semodia MTP API` (in `01 - Projects/AMLEditor Plugin - MTP Verification/`) in the Second Brain below. Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth over older written specs when they disagree — this API has changed shape at least twice (see `docs/2026-07-08-jwt-billing-auth-bug-report.md` and the `git log` around the JWT rewrite).
 
 ## Second Brain (Obsidian Vault)
 
@@ -103,17 +107,34 @@ The primary knowledge base for this project lives in an Obsidian vault. Always r
 Windows: `C:\Obsidian\Obsidian`
 MacOS: `~/Obsidian/Obsidian`
 
-**Start with** `00_INDEX.md` for navigation. Key entry points:
+The vault is organised by [PARA](https://fortelabs.com/blog/para/); there is **no** vault-wide root index — each folder is self-indexing. **Start with** `01 - Projects/AMLEditor Plugin - MTP Verification/INDEX.md`, this project's navigation hub (Getting Started path, File Map, reading order, implementation baseline).
+
+Project-specific notes — `01 - Projects/AMLEditor Plugin - MTP Verification/`:
 
 | Note | When to read it |
 |---|---|
-| `Using the PluginGenerator.md` | Scaffolding a new AML Editor plugin project |
-| `08_MTP_PLUGIN_IMPLEMENTATION.md` | Production architecture blueprint (components, workflow, async commands) |
-| `04_PLUGIN_DEVELOPMENT_GUIDE.md` | Step-by-step: project setup, NuGet packages, docked view, packaging |
-| `Semodia MTP Verification API.md` | API quick reference (endpoints, DTOs) |
-| `07_SEMODIA_MTP_API.md` | Full API reference with C# client examples |
-| `03_AMLEDITOR_ARCHITECTURE.md` | Plugin loading, contract interfaces, editor callbacks |
-| `09_DEVELOPMENT_ENVIRONMENT.md` | Sandbox debugging, build checklist, test matrix |
+| `INDEX.md` | Navigation hub — start here |
+| `MTP Plugin Implementation.md` | As-built architecture: Core/WPF split, `ValidationOrchestrator` pipeline, open-in-editor, exception mapping |
+| `Semodia MTP API.md` | The endpoints/DTOs this plugin calls — JWT auth, validate, export, full `/v1` table |
+| `Development Environment.md` | Building/testing/packing *this repo* — the WSL + Windows split and `dotnet` commands |
+| `Testing Strategy.md` | The Core xUnit suite and the manual sandbox test protocol |
+| `JWT Auth Bug 2026-07-08.md` | Background on the (resolved) JWT gateway auth issue |
+
+General AML Editor plugin knowledge — `02 - Areas/AMLEditor/`:
+
+| Note | When to read it |
+|---|---|
+| `AMLEditor Plugin Development Guide.md` | Step-by-step: project setup, NuGet packages, docked view, packaging |
+| `AMLEditor Architecture.md` | Plugin loading (`AssemblyLoadContext`), contract interfaces, editor callbacks |
+| `AMLEditor Plugin Contract Reference.md` | Full interface catalogue, incl. the `IsReactive` callback-gating trap |
+| `AMLEditor Plugin Integration Patterns.md` | Docked / toolbar / multi-view / reactive patterns |
+| `AMLEditor Plugin Dev Environment.md` | The *general* plugin toolchain (vs. this repo's own build split above) |
+| `AMLEditor Plugin Testing.md` | Sandbox-based testing approach |
+| `AMLEditor UI Design Language.md` | WPF/MahApps/Aml.Skins theming and XAML conventions |
+| `AMLEditor SDK Examples.md` | The V8 example projects to copy from |
+
+> [!note] Note names changed in the PARA reorganisation
+> These notes were previously numbered (`00_INDEX.md`, `04_PLUGIN_DEVELOPMENT_GUIDE.md`, `07_SEMODIA_MTP_API.md`, …). Those filenames no longer exist — search by title or alias rather than by the old numbers. The project folder was also renamed from `Semodia MTP` to `AMLEditor Plugin - MTP Verification` on 2026-08-07.
 
 ## Planning workflow (superpowers)
 
@@ -123,7 +144,7 @@ Non-trivial features go through `superpowers:brainstorming` → `superpowers:wri
 
 There is no automated test coverage for the WPF shell — `docs/MANUAL_TEST.md` is the checklist and must be run by hand on Windows after shell/auth/validation changes.
 
-- **Lives outside this repo:** a local clone of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) (present alongside this repo at `../AMLEditorPlugin` if checked out under the same parent). The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` (run it directly, or open the `.sln` in VS 2022 to rebuild). Keep it separate from this repo — it's third-party SDK/example code with its own git history, reusable across other AML plugins.
+- **Lives outside this repo:** a static reference snapshot of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) at `../References/AML Foundation/Aml.Editor.Plugin.Sdk` (see that folder's `CLAUDE.md`). The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` — run it directly. If it's missing or stale, rebuild with `dotnet build Aml.Editor.Plugin.Sandbox.csproj` from that project's folder; its `.sln` was removed during `References/` cleanup (the snapshot has no `.git`/`.sln`/signing-key files, it's read-only reference material), but the bare `.csproj` builds fine.
 - **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick the plugin's `bin\Debug` output folder and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu — nothing docks; every command, including Activate, is invoked from that menu.
 
 Deliberately deferred review findings — including a known race between Open and a running validation — are recorded in `docs/KNOWN_GAPS.md`; check it before assuming a rough edge is undiscovered.

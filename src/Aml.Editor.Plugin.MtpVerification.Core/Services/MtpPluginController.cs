@@ -21,32 +21,23 @@ public sealed class MtpPluginController
     private PluginSettings _settings;
     private string? _containerPath;
 
-    /// <summary>
-    /// The path last handed to <see cref="IPluginUi.OpenInEditor"/> by this controller itself
-    /// (a temp-extracted AML, or a bare .aml path opened as-is). The editor's own
-    /// ChangeAMLFilePath callback echoes this path back to us when the open succeeds — that
-    /// echo must not be mistaken for the user switching to an unrelated document.
-    /// </summary>
-    private string? _lastOpenedAmlPath;
+    /// <summary>The temp copy of the embedded AML currently handed to the editor, if any (a bare
+    /// .aml is opened in place and never recorded here). Deleted as soon as the editor stops
+    /// showing it — see <see cref="TempAmlWorkspace"/>.</summary>
+    private string? _extractedAmlPath;
 
-    public MtpPluginController(
-        ILocalPreflightValidator preflight,
-        IMtpContainerReader reader,
-        IValidationOrchestrator orchestrator,
-        ICredentialStore credentials,
-        ISemodiaAuthClient authClient,
-        IPluginSettingsStore settingsStore,
-        IPluginUi ui)
-    {
-        _preflight = preflight;
-        _reader = reader;
-        _orchestrator = orchestrator;
-        _credentials = credentials;
-        _authClient = authClient;
-        _settingsStore = settingsStore;
-        _ui = ui;
-        _settings = settingsStore.Load();
-    }
+    /// <summary>
+    /// Set right before calling <see cref="IPluginUi.OpenInEditor"/> and consumed by whichever
+    /// of <see cref="OnEditorDocumentChanged"/> / <see cref="OnEditorDocumentClosed"/> the host
+    /// calls first afterward, regardless of what (if anything) it reports. Deliberately not
+    /// path-based, and deliberately not scoped to just the "changed" callback: confirmed against
+    /// the real AML Editor (not just the open-source sandbox) that ChangeAMLFilePath never fires
+    /// for a plugin-triggered OpenCAEXFile call — instead the host fires DocumentUnLoaded as a
+    /// side effect of its own document-swap machinery immediately after OpenInEditor returns,
+    /// which OnEditorDocumentClosed used to treat as a genuine close and wipe the just-opened
+    /// container, leaving Validate stuck disabled.
+    /// </summary>
+    private bool _awaitingOwnEditorEcho;
 
     /// <summary>Raised whenever menu-command enablement or the auth state may have changed.</summary>
     public event EventHandler? StateChanged;
@@ -65,13 +56,7 @@ public sealed class MtpPluginController
 
     public bool CanOpen => IsActive;
 
-    public bool CanValidate => IsActive && IsLoggedIn;
-
-    public bool OpenAmlInEditor
-    {
-        get => _settings.OpenAmlInEditor;
-        set { _settings.OpenAmlInEditor = value; SaveSettings(); }
-    }
+    public bool CanValidate => IsActive && IsLoggedIn && _containerPath is not null;
 
     public bool OpenPdfAfterSave
     {
@@ -85,9 +70,30 @@ public sealed class MtpPluginController
         set { _settings.DontShowOnboardingAgain = value; SaveSettings(); }
     }
 
+    public MtpPluginController(
+        ILocalPreflightValidator preflight,
+        IMtpContainerReader reader,
+        IValidationOrchestrator orchestrator,
+        ICredentialStore credentials,
+        ISemodiaAuthClient authClient,
+        IPluginSettingsStore settingsStore,
+        IPluginUi ui)
+    {
+        _preflight = preflight;
+        _reader = reader;
+        _orchestrator = orchestrator;
+        _credentials = credentials;
+        _authClient = authClient;
+        _settingsStore = settingsStore;
+        _ui = ui;
+
+        _settings = settingsStore.Load();
+    }
+
     public async Task ActivateAsync()
     {
         IsActive = true;
+        TempAmlWorkspace.SweepOrphanedSessions();
         _settings = _settingsStore.Load();
         RaiseStateChanged();
 
@@ -102,7 +108,9 @@ public sealed class MtpPluginController
         IsActive = false;
         IsLoggedIn = false;
         _containerPath = null;
-        _lastOpenedAmlPath = null;
+        _awaitingOwnEditorEcho = false;
+        DiscardExtractedAml();
+        TempAmlWorkspace.CleanupSession();
         // CloseTransientWindows first: that's what actually requests cancellation of an
         // in-flight ValidateAsync. Resetting the orchestrator's cached JWT before that run has
         // unwound would be an unsynchronised write racing its own read.
@@ -112,10 +120,11 @@ public sealed class MtpPluginController
     }
 
     /// <summary>
-    /// Picks a container, remembers it, and always hands its embedded AML to the editor — the
-    /// <see cref="OpenAmlInEditor"/> toggle does not gate this explicit command, only the
-    /// implicit open from <see cref="ValidateAsync"/>. Returns true when a container is
-    /// remembered afterwards.
+    /// Picks a container, remembers it, and always hands its embedded AML to the editor.
+    /// Returns true when a container is remembered afterwards. This is the only way a
+    /// container gets loaded — <see cref="ValidateAsync"/> never picks one itself, it only
+    /// acts on whatever is already remembered, and stays disabled (<see cref="CanValidate"/>)
+    /// until this has succeeded at least once.
     /// </summary>
     public bool OpenContainer()
     {
@@ -126,12 +135,6 @@ public sealed class MtpPluginController
 
     public async Task ValidateAsync()
     {
-        if (_containerPath is null)
-        {
-            if (!PickAndRememberContainer()) return;
-            if (_settings.OpenAmlInEditor) OpenEmbeddedAmlInEditor(_containerPath!);
-        }
-
         if (_containerPath is null) return;
 
         var containerPath = _containerPath;
@@ -196,8 +199,20 @@ public sealed class MtpPluginController
     /// <summary>Called when the editor's active document closes (host's INotifyAMLDocumentLoad.DocumentUnLoaded).</summary>
     public void OnEditorDocumentClosed()
     {
+        // The real AML Editor fires this as a side effect of its own document-swap machinery
+        // immediately after our own OpenInEditor call returns — not only on a genuine
+        // user-driven close, and ChangeAMLFilePath does not reliably fire for that flow at all.
+        // The first close right after our own open is that noise, not "the user closed
+        // everything" — swallow it the same way OnEditorDocumentChanged swallows its echo.
+        if (_awaitingOwnEditorEcho)
+        {
+            _awaitingOwnEditorEcho = false;
+            return;
+        }
+
         _containerPath = null;
-        _lastOpenedAmlPath = null;
+        DiscardExtractedAml();
+        RaiseStateChanged();
     }
 
     /// <summary>
@@ -208,19 +223,42 @@ public sealed class MtpPluginController
     public void OnEditorDocumentChanged(string? amlFilePath)
     {
         if (amlFilePath is null) return;
-        if (_lastOpenedAmlPath is not null &&
-            string.Equals(amlFilePath, _lastOpenedAmlPath, StringComparison.OrdinalIgnoreCase))
+        if (_awaitingOwnEditorEcho)
+        {
+            _awaitingOwnEditorEcho = false;
             return; // this is our own open confirming itself
+        }
 
         // The editor now shows something we did not open ourselves. A bare .aml file that
         // actually parses becomes the thing Validate will submit next, exactly as if the user
         // had picked it through our own dialog; anything else invalidates the remembered
         // container so Validate falls back to its picker rather than resubmitting stale state.
+        // Whatever the editor moved to, it is no longer our extracted copy — the copy can go
+        // even when the new document is adopted below.
+        if (!string.Equals(amlFilePath, _extractedAmlPath, StringComparison.OrdinalIgnoreCase))
+            DiscardExtractedAml();
+
         if (_reader.IsBareAmlFile(amlFilePath) && TryAdoptDirectAmlFile(amlFilePath))
             return;
 
         _containerPath = null;
-        _lastOpenedAmlPath = null;
+        RaiseStateChanged();
+    }
+
+    /// <summary>Deletes the temp copy currently handed to the editor, if there is one. Safe to
+    /// call repeatedly and safe when the host still holds the file — see
+    /// <see cref="TempAmlWorkspace.TryDelete"/>.</summary>
+    private void DiscardExtractedAml()
+    {
+        TempAmlWorkspace.TryDelete(_extractedAmlPath);
+        _extractedAmlPath = null;
+    }
+
+    /// <summary>Called when the editor itself is closing (host's INotifyAMLDocumentLoad.ApplicationClose).</summary>
+    public void OnApplicationClose()
+    {
+        DiscardExtractedAml();
+        TempAmlWorkspace.CleanupSession();
     }
 
     public Credentials? GetSavedCredentials() => _credentials.GetCredentials();
@@ -258,8 +296,8 @@ public sealed class MtpPluginController
     }
 
     /// <summary>
-    /// Picks a container via the UI and, on success, remembers it. Shared by the explicit
-    /// Open MTP file command and Validate's implicit open when nothing is remembered yet.
+    /// Picks a container via the UI and, on success, remembers it. Backs the explicit Open MTP
+    /// file command — the only way a container gets loaded from a file dialog.
     /// </summary>
     private bool PickAndRememberContainer()
     {
@@ -308,6 +346,7 @@ public sealed class MtpPluginController
         }
 
         _containerPath = path;
+        RaiseStateChanged();
         return true;
     }
 
@@ -323,6 +362,8 @@ public sealed class MtpPluginController
         }
         else
         {
+            // The previous copy is about to stop being the editor's document either way.
+            DiscardExtractedAml();
             try
             {
                 amlPath = _reader.ExtractEmbeddedAml(containerPath);
@@ -332,12 +373,14 @@ public sealed class MtpPluginController
                 _ui.ShowError($"The container was loaded, but the embedded AML could not be extracted: {ex.Message}");
                 return;
             }
+
+            _extractedAmlPath = amlPath;
         }
 
         // Set before calling OpenInEditor: the editor's own ChangeAMLFilePath callback for
         // this exact open can land synchronously/re-entrantly inside that call, and
         // OnEditorDocumentChanged needs to already recognise it as our own open.
-        _lastOpenedAmlPath = amlPath;
+        _awaitingOwnEditorEcho = true;
 
         EditorOpenResult editor;
         try
@@ -352,14 +395,16 @@ public sealed class MtpPluginController
         switch (editor.Status)
         {
             case EditorOpenStatus.Failed:
-                _lastOpenedAmlPath = null;
+                _awaitingOwnEditorEcho = false;
+                DiscardExtractedAml(); // never reached the editor, so nothing can be holding it
                 _ui.ShowError($"The container was loaded, but the editor did not open it: {editor.Reason}");
                 break;
             case EditorOpenStatus.Cancelled:
                 // The user declined the host's own save prompt — the editor never actually
-                // switched to our file, so there is nothing for a later ChangeAMLFilePath to
-                // self-match against.
-                _lastOpenedAmlPath = null;
+                // switched to our file, so there is no echo coming for a later
+                // ChangeAMLFilePath to be mistaken for.
+                _awaitingOwnEditorEcho = false;
+                DiscardExtractedAml();
                 break;
         }
     }
@@ -382,6 +427,7 @@ public sealed class MtpPluginController
         }
 
         _containerPath = amlPath;
+        RaiseStateChanged();
         return true;
     }
 

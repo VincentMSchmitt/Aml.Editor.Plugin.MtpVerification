@@ -10,9 +10,9 @@ public partial class SettingsWindow : MetroWindow
 {
     private readonly MtpPluginController _controller;
 
-    // Guards OnOpenAmlInEditorChanged/OnOpenPdfAfterSaveChanged against the Checked events the
-    // constructor's own IsChecked assignments raise — without it, opening Settings writes the
-    // settings file twice, and a Save() failure would ShowError (a MessageBox) mid-construction.
+    // Guards OnOpenPdfAfterSaveChanged against the Checked event the constructor's own
+    // IsChecked assignment raises — without it, opening Settings writes the settings file
+    // twice, and a Save() failure would ShowError (a MessageBox) mid-construction.
     private readonly bool _initialising = true;
 
     public SettingsWindow(MtpPluginController controller)
@@ -31,7 +31,6 @@ public partial class SettingsWindow : MetroWindow
             PasswordBox.Password = saved.Password;
         }
 
-        OpenAmlInEditorCheck.IsChecked = _controller.OpenAmlInEditor;
         OpenPdfAfterSaveCheck.IsChecked = _controller.OpenPdfAfterSave;
 
         ForgetButton.IsEnabled = saved is not null;
@@ -96,12 +95,6 @@ public partial class SettingsWindow : MetroWindow
 
     private void UpdateSignInEnabled() =>
         SignInButton.IsEnabled = CredentialInputValidator.IsUsable(EmailBox.Text, PasswordBox.Password);
-
-    private void OnOpenAmlInEditorChanged(object sender, RoutedEventArgs e)
-    {
-        if (_initialising) return;
-        _controller.OpenAmlInEditor = OpenAmlInEditorCheck.IsChecked == true;
-    }
 
     private void OnOpenPdfAfterSaveChanged(object sender, RoutedEventArgs e)
     {

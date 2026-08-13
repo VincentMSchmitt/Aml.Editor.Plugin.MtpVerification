@@ -55,6 +55,62 @@ public class SemodiaMtpClientTests
     }
 
     [Fact]
+    public async Task ValidateAsync_StripsLeadingUtf8BomFromBareAmlUploads()
+    {
+        // Regression test (live-API evidence): a UTF-8-BOM-prefixed .aml — a very common export
+        // artifact — was rejected by the validator with "does not have a valid XML declaration
+        // or CAEXFile root element" even though the content itself was well-formed.
+        // Bytes must be captured synchronously inside the predicate — form/content are disposed
+        // by the time ValidateAsync returns.
+        byte[]? sentBytes = null;
+        var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Post, "https://api.mtp.semodia.com/v1/MtpValidator/validate")
+               .With(req =>
+               {
+                   if (req.Content is MultipartFormDataContent mp)
+                   {
+                       var part = mp.FirstOrDefault(p => p.Headers.ContentDisposition?.Name?.Trim('"') == "mtpUpload");
+                       sentBytes = part?.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                   }
+                   return true;
+               })
+               .Respond("application/json", "{ \"reportID\": \"11111111-2222-3333-4444-555555555555\" }");
+
+        var xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<CAEXFile></CAEXFile>";
+        var bomPrefixed = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(xml)).ToArray();
+
+        var sut = new SemodiaMtpClient(Client(handler));
+        await sut.ValidateAsync(new MemoryStream(bomPrefixed), "direct.aml", "test-jwt", CancellationToken.None);
+
+        Assert.Equal(Encoding.UTF8.GetBytes(xml), sentBytes);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_LeavesMtpContainerBytesUntouched()
+    {
+        byte[]? sentBytes = null;
+        var handler = new MockHttpMessageHandler();
+        handler.When(HttpMethod.Post, "https://api.mtp.semodia.com/v1/MtpValidator/validate")
+               .With(req =>
+               {
+                   if (req.Content is MultipartFormDataContent mp)
+                   {
+                       var part = mp.FirstOrDefault(p => p.Headers.ContentDisposition?.Name?.Trim('"') == "mtpUpload");
+                       sentBytes = part?.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                   }
+                   return true;
+               })
+               .Respond("application/json", "{ \"reportID\": \"11111111-2222-3333-4444-555555555555\" }");
+
+        var zipBytes = Encoding.ASCII.GetBytes("PKfakezipcontent");
+
+        var sut = new SemodiaMtpClient(Client(handler));
+        await sut.ValidateAsync(new MemoryStream(zipBytes), "m.mtp", "test-jwt", CancellationToken.None);
+
+        Assert.Equal(zipBytes, sentBytes);
+    }
+
+    [Fact]
     public async Task ValidateAsync_401_ThrowsAuthentication()
     {
         var handler = new MockHttpMessageHandler();

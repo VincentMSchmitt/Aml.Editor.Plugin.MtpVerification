@@ -20,7 +20,6 @@ public class JsonPluginSettingsStoreTests : IDisposable
         var settings = new JsonPluginSettingsStore(FilePath).Load();
 
         Assert.False(settings.DontShowOnboardingAgain);
-        Assert.True(settings.OpenAmlInEditor);
         Assert.True(settings.OpenPdfAfterSave);
     }
 
@@ -31,14 +30,12 @@ public class JsonPluginSettingsStoreTests : IDisposable
         store.Save(new PluginSettings
         {
             DontShowOnboardingAgain = true,
-            OpenAmlInEditor = false,
             OpenPdfAfterSave = false
         });
 
         var reloaded = store.Load();
 
         Assert.True(reloaded.DontShowOnboardingAgain);
-        Assert.False(reloaded.OpenAmlInEditor);
         Assert.False(reloaded.OpenPdfAfterSave);
     }
 
@@ -59,7 +56,7 @@ public class JsonPluginSettingsStoreTests : IDisposable
         var settings = new JsonPluginSettingsStore(FilePath).Load();
 
         Assert.False(settings.DontShowOnboardingAgain);
-        Assert.True(settings.OpenAmlInEditor);
+        Assert.True(settings.OpenPdfAfterSave);
     }
 
     [Fact]

@@ -42,11 +42,7 @@
                    Style="{DynamicResource MahApps.Styles.PasswordBox.Revealed}" />
 
       <TextBlock Style="{StaticResource Settings.Label}" Text="Behaviour:" />
-      <CheckBox x:Name="OpenAmlInEditorCheck" Margin="0,4,0,0"
-                Foreground="{DynamicResource MahApps.Brushes.Text}"
-                Content="Open the MTP's AML in the AML Editor"
-                Checked="OnOpenAmlInEditorChanged" Unchecked="OnOpenAmlInEditorChanged" />
-      <CheckBox x:Name="OpenPdfAfterSaveCheck" Margin="0,6,0,0"
+      <CheckBox x:Name="OpenPdfAfterSaveCheck" Margin="0,4,0,0"
                 Foreground="{DynamicResource MahApps.Brushes.Text}"
                 Content="Open the PDF report after saving"
                 Checked="OnOpenPdfAfterSaveChanged" Unchecked="OnOpenPdfAfterSaveChanged" />

@@ -9,14 +9,14 @@
     <AssemblyName>Aml.Editor.Plugin.MtpVerification</AssemblyName>
     <RootNamespace>Aml.Editor.Plugin.MtpVerification</RootNamespace>
     <PackageId>Aml.Editor.Plugin.MtpVerification</PackageId>
-    <Version>1.0.5</Version>
-    <Title>MTP Verification - Semodia MTP Platform Plugin</Title>
+    <Version>1.0.0</Version>
+    <Title>MTP Verification</Title>
     <PackageTags>AMLEditor; AMLEditorPlugin.Net; AutomationML; MTP</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Authors>Vincent Schmitt</Authors>
     <Company>Pforzheim University</Company>
     <Copyright>Copyright © 2026 Vincent Schmitt</Copyright>
-    <Description>This plugin provides tools to validate the currently open MTP/AML container against the Semodia MTP Platform.</Description>
+    <Description>This plugin provides tools to open MTP files and validate them against the Semodia MTP Platform.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
