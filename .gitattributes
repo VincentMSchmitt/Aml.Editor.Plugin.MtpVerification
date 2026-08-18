@@ -1,0 +1,17 @@
+* text=auto eol=lf
+
+*.sln     text eol=crlf
+*.csproj  text eol=crlf
+*.props   text eol=crlf
+*.targets text eol=crlf
+*.xaml    text eol=crlf
+
+# .aml is XML, but is treated as binary deliberately: the test fixtures must be
+# byte-stable, because tests assert measured node counts against them and a
+# line-ending normalisation would be an invisible content change.
+*.aml    binary
+*.mtp    binary
+*.xsd    binary
+*.png    binary
+*.nupkg  binary
+*.bin    binary

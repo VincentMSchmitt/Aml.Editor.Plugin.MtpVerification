@@ -4,8 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using Aml.Editor.Plugin.Contracts.Commanding;
-using Aml.Editor.Plugin.MtpVerification.Core.Models;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Editor;
+using Aml.Editor.Plugin.MtpVerification.Core.Validation;
+using Aml.Editor.Plugin.MtpVerification.Views;
 using Microsoft.Win32;
 
 namespace Aml.Editor.Plugin.MtpVerification;

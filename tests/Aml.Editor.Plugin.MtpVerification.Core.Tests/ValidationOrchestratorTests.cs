@@ -1,7 +1,8 @@
-using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
-using Aml.Editor.Plugin.MtpVerification.Core.Models;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Auth;
+using Aml.Editor.Plugin.MtpVerification.Core.Containers;
+using Aml.Editor.Plugin.MtpVerification.Core.Credentials;
 using Aml.Editor.Plugin.MtpVerification.Core.Tests.Fakes;
+using Aml.Editor.Plugin.MtpVerification.Core.Validation;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests;
 
@@ -112,7 +113,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task Validate_Success_ReturnsReportAndPdf()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         var pdfBytes = new byte[] { 1, 2, 3 };
         var sut = new ValidationOrchestrator(
             new StubPreflight(blocking: false),
@@ -133,7 +134,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task Validate_ReportNotReadyWithinBackoff_EventuallySucceeds()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         var pdfBytes = new byte[] { 9 };
         var sut = new ValidationOrchestrator(
             new StubPreflight(blocking: false),
@@ -151,7 +152,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task Validate_ReportNeverReady_ReturnsOutcomeWithoutPdf()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         var sut = new ValidationOrchestrator(
             new StubPreflight(blocking: false),
             new StubAuthClient(),
@@ -169,7 +170,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task Validate_401OnValidate_RelogsInOnceAndRetries()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         var authClient = new StubAuthClient();
         var client = new FlakyOnceClient("r1", new byte[] { 1 });
         var sut = new ValidationOrchestrator(
@@ -185,7 +186,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task Validate_CalledTwice_CachesPlanNameLookupWithinSameJwtSession()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         var authClient = new StubAuthClient(planName: "Personal Free");
         var sut = new ValidationOrchestrator(
             new StubPreflight(blocking: false),
@@ -206,7 +207,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task Validate_PlanNameLookupFailsFirstTime_RetriedOnNextValidateCall()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         // First GetPlanNameAsync call throws (transient failure); second succeeds.
         var authClient = new StubAuthClient(planName: "Personal Free", failPlanNameTimes: 1);
         var sut = new ValidationOrchestrator(
@@ -228,7 +229,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task Validate_401TriggersRelogin_ClearsCachedRedactionForNewSession()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         var authClient = new StubAuthClient(planName: "Personal Free");
         var client = new FlakyOnceClient("r1", new byte[] { 1 });
         var sut = new ValidationOrchestrator(
@@ -252,7 +253,7 @@ public class ValidationOrchestratorTests : IDisposable
     public async Task ResetSession_ForcesReLoginOnNextValidate()
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("user@example.com", "pw"));
+        credentials.Set(new StoredCredential("user@example.com", "pw"));
         var authClient = new StubAuthClient();
         var sut = new ValidationOrchestrator(
             new StubPreflight(blocking: false),

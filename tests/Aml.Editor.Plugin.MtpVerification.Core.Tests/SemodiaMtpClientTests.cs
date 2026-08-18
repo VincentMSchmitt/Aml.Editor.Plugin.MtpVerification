@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
-using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Auth;
+using Aml.Editor.Plugin.MtpVerification.Core.Validation;
 using RichardSzalay.MockHttp;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests;

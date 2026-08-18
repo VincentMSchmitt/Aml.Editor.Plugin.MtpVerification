@@ -1,7 +1,10 @@
-using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
-using Aml.Editor.Plugin.MtpVerification.Core.Models;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Auth;
+using Aml.Editor.Plugin.MtpVerification.Core.Containers;
+using Aml.Editor.Plugin.MtpVerification.Core.Credentials;
+using Aml.Editor.Plugin.MtpVerification.Core.Editor;
+using Aml.Editor.Plugin.MtpVerification.Core.Settings;
 using Aml.Editor.Plugin.MtpVerification.Core.Tests.Fakes;
+using Aml.Editor.Plugin.MtpVerification.Core.Validation;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests;
 
@@ -80,7 +83,7 @@ public class MtpPluginControllerFlowTests : IDisposable
         ILocalPreflightValidator? preflight = null)
     {
         var credentials = new InMemoryCredentialStore();
-        credentials.SetCredentials(new Credentials("a@b.c", "pw"));
+        credentials.Set(new StoredCredential("a@b.c", "pw"));
         var store = new InMemorySettingsStore
         {
             Current = settings ?? new PluginSettings { DontShowOnboardingAgain = true }

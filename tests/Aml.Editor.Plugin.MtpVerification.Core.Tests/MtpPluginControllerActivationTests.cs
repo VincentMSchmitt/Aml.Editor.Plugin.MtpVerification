@@ -1,7 +1,9 @@
-using Aml.Editor.Plugin.MtpVerification.Core.Exceptions;
-using Aml.Editor.Plugin.MtpVerification.Core.Models;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Auth;
+using Aml.Editor.Plugin.MtpVerification.Core.Containers;
+using Aml.Editor.Plugin.MtpVerification.Core.Credentials;
+using Aml.Editor.Plugin.MtpVerification.Core.Settings;
 using Aml.Editor.Plugin.MtpVerification.Core.Tests.Fakes;
+using Aml.Editor.Plugin.MtpVerification.Core.Validation;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests;
 
@@ -72,7 +74,7 @@ public class MtpPluginControllerActivationTests
     private static InMemoryCredentialStore StoreWith(string email = "a@b.c", string password = "pw")
     {
         var store = new InMemoryCredentialStore();
-        store.SetCredentials(new Credentials(email, password));
+        store.Set(new StoredCredential(email, password));
         return store;
     }
 
@@ -255,7 +257,7 @@ public class MtpPluginControllerActivationTests
         Assert.True(outcome.Success);
         Assert.Contains("Personal Pro", outcome.Message);
         Assert.False(controller.CanValidate);
-        Assert.NotNull(credentials.GetCredentials());
+        Assert.NotNull(credentials.Get());
 
         ui.ContainerPicks.Enqueue("a.mtp");
         controller.OpenContainer();
@@ -290,7 +292,7 @@ public class MtpPluginControllerActivationTests
         var outcome = controller.ClearCredentials();
 
         Assert.True(outcome.Success);
-        Assert.Null(credentials.GetCredentials());
+        Assert.Null(credentials.Get());
         Assert.False(controller.IsLoggedIn);
         Assert.False(controller.CanValidate);
     }

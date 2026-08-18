@@ -1,0 +1,25 @@
+<mah:MetroWindow
+    x:Class="Aml.Editor.Plugin.MtpVerification.Views.ValidationProgressWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
+    Title="MTP Verification"
+    Icon="pack://application:,,,/Aml.Editor.Plugin.MtpVerification;component/Assets/Plugin.png"
+    Width="420" SizeToContent="Height" MinHeight="170" ResizeMode="NoResize"
+    WindowStartupLocation="CenterOwner"
+    ShowMinButton="False" ShowMaxRestoreButton="False" ShowCloseButton="True"
+    TitleCharacterCasing="Normal"
+    Closing="OnClosing">
+
+  <Grid Background="{DynamicResource MahApps.Brushes.ThemeBackground}">
+    <StackPanel Margin="18,16">
+      <TextBlock x:Name="TitleText" TextWrapping="Wrap" Margin="0,0,0,10"
+                 Foreground="{DynamicResource MahApps.Brushes.Text}" />
+      <TextBlock x:Name="StatusText" TextWrapping="Wrap" Margin="0,0,0,10" FontSize="11"
+                 Foreground="{DynamicResource MahApps.Brushes.Text}" />
+      <ProgressBar IsIndeterminate="True" Height="6" Margin="0,0,0,14" />
+      <Button x:Name="CancelButton" Content="CANCEL" Click="OnCancelClick"
+              HorizontalAlignment="Right" MinWidth="112" Padding="10,5" FontSize="11" />
+    </StackPanel>
+  </Grid>
+</mah:MetroWindow>

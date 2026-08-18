@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Development happens **in WSL**, but the WPF plugin project is Windows-only (`net8.0-windows7.0`) and can only be built/run with a Windows .NET SDK — `dotnet` on the WSL `$PATH` (if present at all) is the Linux SDK and **cannot** build or restore this project. Practical implications:
 
 - The `.Core` project (`net8.0`, no WPF) is genuinely cross-platform — if a Linux/WSL `dotnet` SDK is installed, its build/tests can run directly in WSL.
-- To build/pack/run the WPF project (`src/Aml.Editor.Plugin.MtpVerification`) or the sandbox host, invoke the **Windows** `dotnet.exe`/MSBuild from WSL (e.g. `dotnet.exe build ...`), or hand off to a Windows session — see `docs/WINDOWS_HANDOFF.md` for a worked example of exactly this split (Core built/tested cross-platform, WPF shell finished on Windows).
+- To build/pack/run the WPF project (`src/Aml.Editor.Plugin.MtpVerification`) or the sandbox host, invoke the **Windows** `dotnet.exe`/MSBuild from WSL (e.g. `dotnet.exe build ...`), or hand off to a Windows session — Core built/tested cross-platform, WPF shell finished on Windows.
 - `git` in this checkout needs `-c safe.directory='*'` (or a configured `safe.directory` entry) when invoked from WSL against the Windows-mounted path — dubious-ownership check triggers on the `/mnt/c` mount.
 
 ## Repo Layout
@@ -22,32 +22,45 @@ Two-project split, deliberately kept separate:
 |---|---|---|
 | `src/Aml.Editor.Plugin.MtpVerification.Core` | `net8.0` | Pure logic: DTOs, HTTP clients, orchestration. No WPF/UI, no editor contract references. Cross-platform buildable/testable. |
 | `src/Aml.Editor.Plugin.MtpVerification` | `net8.0-windows7.0`, WPF | The actual plugin shell: view, view model, credential storage, theming. References Core as a `ProjectReference` and bundles its DLL into the `.nupkg` (Core is never published as its own package). |
-| `tests/Aml.Editor.Plugin.MtpVerification.Core.Tests` | `net9.0` | xUnit tests for Core only — the WPF shell is untested (UI glue, exercised via manual sandbox testing instead). |
+| `tests/Aml.Editor.Plugin.MtpVerification.Core.Tests` | `net8.0` | xUnit tests for Core only — the WPF shell is untested (UI glue, exercised via manual sandbox testing instead). |
+
+Root-level `LICENSE`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md` carry the standard repository documentation; `docs/known-gaps.md` and `docs/manual-test.md` hold the project-specific record (see below).
 
 ## Build & Test
 
 ```
-dotnet build Aml.Editor.Plugin.MtpVerification.sln
+dotnet build Aml.Editor.Plugin.MtpVerification.sln -c Release
 dotnet test tests/Aml.Editor.Plugin.MtpVerification.Core.Tests
 dotnet test tests/Aml.Editor.Plugin.MtpVerification.Core.Tests --filter "FullyQualifiedName~ValidationOrchestratorTests"
-dotnet pack src/Aml.Editor.Plugin.MtpVerification -c Debug   # produces the .nupkg
+dotnet build src/Aml.Editor.Plugin.MtpVerification -c Release   # GeneratePackageOnBuild is on, so this also packs
 ```
+
+**Always build the plugin as `Release`.** `Release` is the only configuration whose output should ever
+reach the shared `Plugins/` folder, because that folder is what the AML Editor's plugin source
+directory points at: a `Debug` build sitting beside a `Release` one gives the Plugin Manager two
+packages of the same plugin to choose between, and installing the wrong one means manually testing a
+build you did not mean to test. There should be no `Plugins/Aml.Editor.Plugin.MtpVerification/Debug/`
+folder — if one reappears, a build was run without `-c Release`; delete it rather than leaving it for
+the editor to find, and delete superseded `.nupkg`s for the same reason. This is a workspace-wide
+convention shared with the sibling MTP Control plugin — see the workspace-root `CLAUDE.md`.
 
 `GeneratePackageOnBuild` is on, so a build already packs; `dotnet pack` on its own does **not** build first, and fails with `NU5026` on a tree that has never been built — build once, then pack.
 
 **Where the plugin build output goes.** The plugin project (only that one — `.Core` and the tests keep their default `bin/obj`) writes its DLL, `deps.json`, bundled dependency DLLs and the `.nupkg` into a shared folder at the **workspace root**, one level above this repo:
 
 ```
-../Plugins/Aml.Editor.Plugin.MtpVerification/Debug/net8.0-windows7.0/
+../Plugins/Aml.Editor.Plugin.MtpVerification/Release/net8.0-windows7.0/
 ```
 
-i.e. `C:\Dev\AMLEditor Plugins\Plugins\Aml.Editor.Plugin.MtpVerification\Debug\net8.0-windows7.0\`.
+i.e. `C:\Dev\AMLEditor Plugins\Plugins\Aml.Editor.Plugin.MtpVerification\Release\net8.0-windows7.0\`.
 
 The reason is the host: the AML Editor's plugin source directory and the sandbox's folder picker are aimed at one path — `<workspace>\Plugins` — and pick up **both** this plugin and the sibling MTP Control plugin, which writes into the same tree under its own project name. Both search recursively, so the per-project subfolder costs nothing and keeps the two plugins' bundled dependency sets from overwriting each other. Because the output lands outside the repo, nothing here needs a `.gitignore` entry for it.
 
-The path is set in the `.csproj` via `BaseOutputPath`/`PackageOutputPath` anchored on `$(MSBuildThisFileDirectory)` (three `..` segments: `src\<Project>` → repo root → workspace root) — deliberately **not** `$(SolutionDir)`, which is empty whenever MSBuild is driven by the `.csproj` instead of the `.sln` and would silently relocate the output to a project-relative `build\Plugins\...`. Building via the `.sln` and building the `.csproj` directly land in exactly the same folder.
+The path is **not** set in the `.csproj`: `BaseOutputPath` lives in this repo's `Directory.Build.props`, `PackageOutputPath` in `Directory.Build.targets` (it needs `$(TargetFramework)`, which isn't populated yet when `Directory.Build.props` is imported). Both are anchored on `$(MSBuildThisFileDirectory)` (three `..` segments: `src\<Project>` → repo root → workspace root) — deliberately **not** `$(SolutionDir)`, which is empty whenever MSBuild is driven by the `.csproj` instead of the `.sln` and would silently relocate the output to a project-relative `build\Plugins\...`. Building via the `.sln` and building the `.csproj` directly land in exactly the same folder.
 
-On Windows, `docs/MANUAL_TEST.md` has the end-to-end sandbox checklist (sign-in, open container, validate, cancel, corrupt-file handling) — run it after any change touching the WPF shell, auth flow, or validation pipeline; there is no automated coverage for that layer.
+Package versions are centrally managed in `Directory.Packages.props` (`ManagePackageVersionsCentrally=true`) — add or bump a `<PackageVersion>` there, not a version attribute on the `<PackageReference>` in the `.csproj`.
+
+On Windows, `docs/manual-test.md` has the end-to-end sandbox checklist (sign-in, open container, validate, cancel, corrupt-file handling) — run it after any change touching the WPF shell, auth flow, or validation pipeline; there is no automated coverage for that layer.
 
 ## Plugin Versioning
 
@@ -97,7 +110,7 @@ Persisted plugin state lives in `PluginSettings` (Core), read/written by `JsonPl
 
 ### Open-in-editor flow
 
-On a successful `OpenContainer()`, the controller extracts the embedded `.aml` to a temp file and unconditionally calls `IPluginUi.OpenInEditor(amlPath)`, which the WPF shell implements by calling `this.OpenCAEXFile(...)` (from `IEditorCommanding`, contract 4.3.0) to load it into the editor's own document view. The call is reached from the `Open MTP file` menu command (there is no docked-panel button anymore). `OpenInEditor` returns an `EditorOpenResult` (`Opened` / `Cancelled` / `Failed(reason)`); the controller shows an error only on `Failed`, and treats `Cancelled` — the user declining the host's save prompt — as a normal outcome. This is a comparatively recent addition (see `docs/superpowers/specs/2026-07-21-open-mtp-in-editor-design.md` and the matching plan) — check there before assuming older behavior. There used to be an `OpenAmlInEditor` setting gating an implicit picker inside `ValidateAsync`; both were removed once Validate stopped being able to open files itself (see git history around this change, not an older spec — this postdates the specs above).
+On a successful `OpenContainer()`, the controller extracts the embedded `.aml` to a temp file and unconditionally calls `IPluginUi.OpenInEditor(amlPath)`, which the WPF shell implements by calling `this.OpenCAEXFile(...)` (from `IEditorCommanding`, contract 4.3.0) to load it into the editor's own document view. The call is reached from the `Open MTP file` menu command (there is no docked-panel button anymore). `OpenInEditor` returns an `EditorOpenResult` (`Opened` / `Cancelled` / `Failed(reason)`); the controller shows an error only on `Failed`, and treats `Cancelled` — the user declining the host's save prompt — as a normal outcome. This is a comparatively recent addition — check git history before assuming older behavior. There used to be an `OpenAmlInEditor` setting gating an implicit picker inside `ValidateAsync`; both were removed once Validate stopped being able to open files itself.
 
 ## Plugin Technology Stack
 
@@ -125,7 +138,7 @@ On a successful `OpenContainer()`, the controller extracts the embedded `.aml` t
 **Auth:** email + password login → JWT (see "Auth reality" above)
 **Validate:** submit container → `reportId`; **export:** poll `reportId` until the PDF report is ready (see backoff schedule above)
 
-Full API schema / domain background: see the Obsidian note `Semodia MTP API` (in `01 - Projects/AMLEditor Plugin - MTP Verification/`) in the Second Brain below. Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth over older written specs when they disagree — this API has changed shape at least twice (see `docs/2026-07-08-jwt-billing-auth-bug-report.md` and the `git log` around the JWT rewrite).
+Full API schema / domain background: see the Obsidian note `Semodia MTP API` (in `01 - Projects/AMLEditor Plugin - MTP Verification/`) in the Second Brain below. Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth over older written specs when they disagree — this API has changed shape at least twice (see the `git log` around the JWT rewrite).
 
 ## Second Brain (Obsidian Vault)
 
@@ -164,18 +177,14 @@ General AML Editor plugin knowledge — `02 - Areas/AMLEditor/`:
 > [!note] Note names changed in the PARA reorganisation
 > These notes were previously numbered (`00_INDEX.md`, `04_PLUGIN_DEVELOPMENT_GUIDE.md`, `07_SEMODIA_MTP_API.md`, …). Those filenames no longer exist — search by title or alias rather than by the old numbers. The project folder was also renamed from `Semodia MTP` to `AMLEditor Plugin - MTP Verification` on 2026-08-07.
 
-## Planning workflow (superpowers)
-
-Non-trivial features go through `superpowers:brainstorming` → `superpowers:writing-plans` before implementation; the resulting specs and plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/` (dated filenames). Check these before assuming a feature's design intent isn't documented anywhere — e.g. the JWT auth migration, the open-in-editor feature, and the panel-less redesign (`docs/superpowers/specs/2026-07-26-panel-less-redesign-design.md` + `docs/superpowers/plans/2026-07-26-panel-less-redesign.md`) each have a spec + plan pair there. `.superpowers/sdd/` holds task briefs/reports from a specific past session, not a directory to write conclusions from.
-
 ## Manual Sandbox Testing
 
-There is no automated test coverage for the WPF shell — `docs/MANUAL_TEST.md` is the checklist and must be run by hand on Windows after shell/auth/validation changes.
+There is no automated test coverage for the WPF shell — `docs/manual-test.md` is the checklist and must be run by hand on Windows after shell/auth/validation changes.
 
 - **Lives outside this repo:** a static reference snapshot of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) at `../References/AML Foundation/Aml.Editor.Plugin.Sdk` (see that folder's `CLAUDE.md`). The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` — run it directly. If it's missing or stale, rebuild with `dotnet build Aml.Editor.Plugin.Sandbox.csproj` from that project's folder; its `.sln` was removed during `References/` cleanup (the snapshot has no `.git`/`.sln`/signing-key files, it's read-only reference material), but the bare `.csproj` builds fine.
-- **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick `..\Plugins\` (the workspace-level folder, which loads this plugin and the sibling MTP Control plugin together) or `..\Plugins\Aml.Editor.Plugin.MtpVerification\Debug\net8.0-windows7.0\` for this one alone (see Build & Test), and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu — nothing docks; every command, including Activate, is invoked from that menu.
+- **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick `..\Plugins\` (the workspace-level folder, which loads this plugin and the sibling MTP Control plugin together) or `..\Plugins\Aml.Editor.Plugin.MtpVerification\Release\net8.0-windows7.0\` for this one alone (see Build & Test), and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu — nothing docks; every command, including Activate, is invoked from that menu.
 
-Deliberately deferred review findings — including a known race between Open and a running validation — are recorded in `docs/KNOWN_GAPS.md`; check it before assuming a rough edge is undiscovered.
+Deliberately deferred review findings — including a known race between Open and a running validation — are recorded in `docs/known-gaps.md`; check it before assuming a rough edge is undiscovered.
 
 ## Installing the Plugin (real AML Editor)
 

@@ -2,8 +2,6 @@
   <PropertyGroup>
     <TargetFramework>net8.0-windows7.0</TargetFramework>
     <UseWPF>true</UseWPF>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <AssemblyName>Aml.Editor.Plugin.MtpVerification</AssemblyName>
@@ -12,39 +10,8 @@
     <Version>1.0.0</Version>
     <Title>MTP Verification</Title>
     <PackageTags>AMLEditor; AMLEditorPlugin.Net; AutomationML; MTP</PackageTags>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Authors>Vincent Schmitt</Authors>
-    <Company>Pforzheim University</Company>
-    <Copyright>Copyright © 2026 Vincent Schmitt</Copyright>
     <Description>This plugin provides tools to open MTP files and validate them against the Semodia MTP Platform.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-  </PropertyGroup>
-
-  <!-- Build output goes to ONE shared folder at the workspace root, above both plugin repos:
-         <workspace>\Plugins\<ProjectName>\<Configuration>\<tfm>\
-       holding the plugin DLL, its deps.json, its bundled dependency DLLs and the .nupkg.
-
-       Reason: the AML Editor's plugin source directory and the sandbox host's folder picker can
-       then be aimed at a single path — <workspace>\Plugins — and pick up both this plugin and
-       the MTP Control plugin from it. Both search recursively, so the per-project subfolder
-       costs nothing, and it keeps the two plugins' bundled dependency sets in separate folders
-       instead of letting them overwrite each other.
-
-       Three '..' segments: src\Aml.Editor.Plugin.MtpVerification -> repo root -> workspace root. The output
-       therefore lands OUTSIDE this git repo, which is why nothing here needs a .gitignore entry.
-
-       Anchored on $(MSBuildThisFileDirectory), deliberately NOT on $(SolutionDir):
-       $(SolutionDir) is only defined when MSBuild is driven by a .sln. Building this
-       .csproj directly (dotnet build/pack src\...\<Project>.csproj) leaves it empty and the
-       path silently collapses to a project-relative build\Plugins\..., so the output would
-       land in a different place depending on how the build was invoked.
-
-       PackageOutputPath is set explicitly because its SDK default is $(OutputPath) as it
-       stands *before* the TargetFramework is appended, which would drop the .nupkg one
-       directory above the DLL it describes. -->
-  <PropertyGroup>
-    <BaseOutputPath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', 'Plugins', '$(MSBuildProjectName)'))</BaseOutputPath>
-    <PackageOutputPath>$(BaseOutputPath)$(Configuration)\$(TargetFramework)\</PackageOutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -69,29 +36,29 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aml.Editor.Plugin.Contract" Version="4.3.0" PrivateAssets="all">
+    <PackageReference Include="Aml.Editor.Plugin.Contract" PrivateAssets="all">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="Aml.Engine" Version="4.5.0" PrivateAssets="all">
+    <PackageReference Include="Aml.Engine" PrivateAssets="all">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="Aml.Engine.Services" Version="4.3.0" PrivateAssets="all">
+    <PackageReference Include="Aml.Engine.Services" PrivateAssets="all">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="Aml.Skins" Version="2.2.0" PrivateAssets="all">
+    <PackageReference Include="Aml.Skins" PrivateAssets="all">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="Aml.Toolkit" Version="5.3.0" PrivateAssets="all">
+    <PackageReference Include="Aml.Toolkit" PrivateAssets="all">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="MahApps.Metro" Version="3.0.0-rc0529" PrivateAssets="all">
+    <PackageReference Include="MahApps.Metro" PrivateAssets="all">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="MahApps.Metro.IconPacks" Version="5.1.0" PrivateAssets="all">
+    <PackageReference Include="MahApps.Metro.IconPacks" PrivateAssets="all">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
   </ItemGroup>

@@ -7,8 +7,16 @@ using System.Windows.Media.Imaging;
 using Aml.Editor.Plugin.Base;
 using Aml.Editor.Plugin.Contracts;
 using Aml.Editor.Plugin.Contracts.Commanding;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Commands;
+using Aml.Editor.Plugin.MtpVerification.Core.Auth;
+using Aml.Editor.Plugin.MtpVerification.Core.Containers;
+using Aml.Editor.Plugin.MtpVerification.Core.Settings;
+using Aml.Editor.Plugin.MtpVerification.Core.Validation;
+using Aml.Editor.Plugin.MtpVerification.Credentials;
 using Aml.Engine.CAEX;
+// The Commanding contract also exposes a RelayCommand type; alias ours explicitly so the two
+// don't collide now that it lives in its own namespace instead of this file's own.
+using RelayCommand = Aml.Editor.Plugin.MtpVerification.Commands.RelayCommand;
 
 namespace Aml.Editor.Plugin.MtpVerification;
 
@@ -178,7 +186,7 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
 
     /// <summary>
     /// Fires whenever the editor's active document closes, independent of IsActive/IsReactive —
-    /// the correct signal for "nothing is open in the editor any more" (see MANUAL_TEST.md #11).
+    /// the correct signal for "nothing is open in the editor any more" (see docs/manual-test.md #11).
     /// </summary>
     public void DocumentUnLoaded() => _controller.OnEditorDocumentClosed();
 

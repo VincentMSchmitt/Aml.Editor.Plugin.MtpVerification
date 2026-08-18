@@ -1,12 +1,11 @@
-using Aml.Editor.Plugin.MtpVerification.Core.Models;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Credentials;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests.Fakes;
 
 public sealed class InMemoryCredentialStore : ICredentialStore
 {
-    private Credentials? _credentials;
-    public Credentials? GetCredentials() => _credentials;
-    public void SetCredentials(Credentials credentials) => _credentials = credentials;
+    private StoredCredential? _credentials;
+    public StoredCredential? Get() => _credentials;
+    public void Set(StoredCredential credential) => _credentials = credential;
     public void Clear() => _credentials = null;
 }

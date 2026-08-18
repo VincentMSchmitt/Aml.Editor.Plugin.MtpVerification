@@ -1,0 +1,13 @@
+<Project>
+  <!-- PackageOutputPath must be set AFTER the .csproj declares <TargetFramework>.
+       Directory.Build.props is imported before the project body, where $(TargetFramework)
+       is still empty — which silently drops the .nupkg one directory above the DLL it
+       describes. Directory.Build.targets is imported after, so the value expands correctly.
+
+       Scoped to Configuration=='Release', matching the BaseOutputPath condition in
+       Directory.Build.props: Debug builds deliberately fall back to the project's own
+       bin/Debug/ so nothing but Release output ever reaches the shared Plugins/ tree. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Aml.Editor.Plugin.MtpVerification' AND '$(Configuration)' == 'Release'">
+    <PackageOutputPath>$(BaseOutputPath)$(Configuration)\$(TargetFramework)\</PackageOutputPath>
+  </PropertyGroup>
+</Project>

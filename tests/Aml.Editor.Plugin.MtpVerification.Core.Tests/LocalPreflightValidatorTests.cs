@@ -1,5 +1,5 @@
 using System.IO.Compression;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Containers;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests;
 

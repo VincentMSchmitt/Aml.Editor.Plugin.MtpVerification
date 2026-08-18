@@ -1,5 +1,4 @@
-using Aml.Editor.Plugin.MtpVerification.Core.Models;
-using Aml.Editor.Plugin.MtpVerification.Core.Services;
+using Aml.Editor.Plugin.MtpVerification.Core.Editor;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Tests.Fakes;
 
