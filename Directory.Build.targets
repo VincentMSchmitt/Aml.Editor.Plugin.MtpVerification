@@ -1,13 +1,16 @@
 <Project>
-  <!-- PackageOutputPath must be set AFTER the .csproj declares <TargetFramework>.
-       Directory.Build.props is imported before the project body, where $(TargetFramework)
-       is still empty — which silently drops the .nupkg one directory above the DLL it
-       describes. Directory.Build.targets is imported after, so the value expands correctly.
+  <!-- The .nupkg goes FLAT into <workspace>\Plugins\ - not next to the DLL in <Project>\Release\<tfm>\.
+       The AML Editor's Plugin Manager reads a folder source as a NuGet local feed, and NuGet only finds
+       .nupkg files at the feed's top level (or in <id>\<version>\ folders); it does NOT search recursively.
+       Verified 2026-10-12: with <workspace>\Plugins as the source, packages under <Project>\Release\<tfm>\
+       were not listed, while the same folder holding the .nupkg directly listed them. The DLLs stay in the
+       per-project subfolder (BaseOutputPath, Directory.Build.props), which the sandbox's folder picker does
+       search recursively.
 
        Scoped to Configuration=='Release', matching the BaseOutputPath condition in
        Directory.Build.props: Debug builds deliberately fall back to the project's own
        bin/Debug/ so nothing but Release output ever reaches the shared Plugins/ tree. -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Aml.Editor.Plugin.MtpVerification' AND '$(Configuration)' == 'Release'">
-    <PackageOutputPath>$(BaseOutputPath)$(Configuration)\$(TargetFramework)\</PackageOutputPath>
+    <PackageOutputPath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'Plugins'))</PackageOutputPath>
   </PropertyGroup>
 </Project>

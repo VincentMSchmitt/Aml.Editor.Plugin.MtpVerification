@@ -46,7 +46,7 @@ convention shared with the sibling MTP Control plugin — see the workspace-root
 
 `GeneratePackageOnBuild` is on, so a build already packs; `dotnet pack` on its own does **not** build first, and fails with `NU5026` on a tree that has never been built — build once, then pack.
 
-**Where the plugin build output goes.** The plugin project (only that one — `.Core` and the tests keep their default `bin/obj`) writes its DLL, `deps.json`, bundled dependency DLLs and the `.nupkg` into a shared folder at the **workspace root**, one level above this repo:
+**Where the plugin build output goes.** The plugin project (only that one — `.Core` and the tests keep their default `bin/obj`) writes its DLL, `deps.json` and bundled dependency DLLs into a shared folder at the **workspace root**, one level above this repo:
 
 ```
 ../Plugins/Aml.Editor.Plugin.MtpVerification/Release/net8.0-windows7.0/
@@ -54,9 +54,11 @@ convention shared with the sibling MTP Control plugin — see the workspace-root
 
 i.e. `C:\Dev\AMLEditor Plugins\Plugins\Aml.Editor.Plugin.MtpVerification\Release\net8.0-windows7.0\`.
 
-The reason is the host: the AML Editor's plugin source directory and the sandbox's folder picker are aimed at one path — `<workspace>\Plugins` — and pick up **both** this plugin and the sibling MTP Control plugin, which writes into the same tree under its own project name. Both search recursively, so the per-project subfolder costs nothing and keeps the two plugins' bundled dependency sets from overwriting each other. Because the output lands outside the repo, nothing here needs a `.gitignore` entry for it.
+**Exception — the `.nupkg` goes flat into `../Plugins/`**, not into the subfolder above. The real editor's Plugin Manager reads a folder source as a NuGet local feed, and NuGet only finds packages at the feed's top level (or in `<id>\<version>\` folders) — it does **not** search recursively. Verified 2026-10-12: with `<workspace>\Plugins` as the source, packages under `<Project>\Release\<tfm>\` were not listed at all. `PackageOutputPath` in `Directory.Build.targets` therefore points at `<workspace>\Plugins\` itself, so one source lists this plugin and its siblings together.
 
-The path is **not** set in the `.csproj`: `BaseOutputPath` lives in this repo's `Directory.Build.props`, `PackageOutputPath` in `Directory.Build.targets` (it needs `$(TargetFramework)`, which isn't populated yet when `Directory.Build.props` is imported). Both are anchored on `$(MSBuildThisFileDirectory)` (three `..` segments: `src\<Project>` → repo root → workspace root) — deliberately **not** `$(SolutionDir)`, which is empty whenever MSBuild is driven by the `.csproj` instead of the `.sln` and would silently relocate the output to a project-relative `build\Plugins\...`. Building via the `.sln` and building the `.csproj` directly land in exactly the same folder.
+The reason is the host: the AML Editor's plugin source directory and the sandbox's folder picker are aimed at one path — `<workspace>\Plugins` — and pick up **both** this plugin and the sibling MTP Control plugin, which writes into the same tree under its own project name. The sandbox's folder picker searches recursively for DLLs, so the per-project subfolder costs nothing and keeps the two plugins' bundled dependency sets from overwriting each other. Because the output lands outside the repo, nothing here needs a `.gitignore` entry for it.
+
+The path is **not** set in the `.csproj`: `BaseOutputPath` lives in this repo's `Directory.Build.props`, `PackageOutputPath` in `Directory.Build.targets` (flat `<workspace>\Plugins\`, see above). Both are anchored on `$(MSBuildThisFileDirectory)` (three `..` segments: `src\<Project>` → repo root → workspace root) — deliberately **not** `$(SolutionDir)`, which is empty whenever MSBuild is driven by the `.csproj` instead of the `.sln` and would silently relocate the output to a project-relative `build\Plugins\...`. Building via the `.sln` and building the `.csproj` directly land in exactly the same folder.
 
 Package versions are centrally managed in `Directory.Packages.props` (`ManagePackageVersionsCentrally=true`) — add or bump a `<PackageVersion>` there, not a version attribute on the `<PackageReference>` in the `.csproj`.
 
