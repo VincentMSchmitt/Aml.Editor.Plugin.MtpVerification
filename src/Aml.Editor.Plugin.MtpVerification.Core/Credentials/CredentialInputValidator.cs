@@ -8,6 +8,10 @@ namespace Aml.Editor.Plugin.MtpVerification.Core.Credentials;
 /// </summary>
 public static class CredentialInputValidator
 {
+    /// <summary>Whether this pair is worth a network round trip.</summary>
+    /// <param name="email">The typed address; leading and trailing space is ignored.</param>
+    /// <param name="password">The typed password. Only emptiness is checked, never strength.</param>
+    /// <returns>False for an empty field or an address with no local or domain part.</returns>
     public static bool IsUsable(string? email, string? password)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))

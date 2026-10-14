@@ -6,8 +6,12 @@ using MahApps.Metro.Controls;
 
 namespace Aml.Editor.Plugin.MtpVerification.Views;
 
+/// <summary>
+/// The About window: plugin version, the standards it implements, and its acknowledgements.
+/// </summary>
 public partial class AboutWindow : MetroWindow
 {
+    /// <summary>Creates the window, stamped with the running version and themed to match the host.</summary>
     public AboutWindow()
     {
         InitializeComponent();

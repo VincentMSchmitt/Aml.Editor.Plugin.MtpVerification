@@ -6,6 +6,11 @@ using Aml.Editor.Plugin.MtpVerification.Core.Validation;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Auth;
 
+/// <summary>
+/// Talks to the Semodia MTP Platform's authentication endpoints over a shared
+/// <see cref="HttpClient"/>. Translates HTTP failures into <see cref="AuthenticationException"/>
+/// and <see cref="ValidationTokenException"/>, so callers never handle status codes themselves.
+/// </summary>
 public sealed class SemodiaAuthClient : ISemodiaAuthClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -15,8 +20,14 @@ public sealed class SemodiaAuthClient : ISemodiaAuthClient
 
     private readonly HttpClient _http;
 
+    /// <summary>Creates the client over a shared <see cref="HttpClient"/>.</summary>
+    /// <param name="http">
+    /// The client to send on. Its <see cref="HttpClient.BaseAddress"/> supplies the service root,
+    /// so this class only ever builds relative URLs. Owned by the caller, never disposed here.
+    /// </param>
     public SemodiaAuthClient(HttpClient http) => _http = http;
 
+    /// <inheritdoc />
     public async Task<string> LoginAsync(string email, string password, CancellationToken ct)
     {
         // The documented contract uses GET with a JSON body for this endpoint (not POST).
@@ -36,6 +47,7 @@ public sealed class SemodiaAuthClient : ISemodiaAuthClient
         return dto.Token;
     }
 
+    /// <inheritdoc />
     public async Task<string> GetPlanNameAsync(string jwt, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "billing/plan/name");

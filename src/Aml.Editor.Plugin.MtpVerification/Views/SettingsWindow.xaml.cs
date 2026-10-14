@@ -8,6 +8,9 @@ using MahApps.Metro.Controls;
 
 namespace Aml.Editor.Plugin.MtpVerification.Views;
 
+/// <summary>
+/// The settings window: Semodia sign-in, and the plugin's own behaviour options.
+/// </summary>
 public partial class SettingsWindow : MetroWindow
 {
     private readonly MtpPluginController _controller;
@@ -17,6 +20,8 @@ public partial class SettingsWindow : MetroWindow
     // twice, and a Save() failure would ShowError (a MessageBox) mid-construction.
     private readonly bool _initialising = true;
 
+    /// <summary>Creates the window over the controller it reads and writes settings through.</summary>
+    /// <param name="controller">The controller whose credentials and options this window edits.</param>
     public SettingsWindow(MtpPluginController controller)
     {
         InitializeComponent();

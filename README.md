@@ -16,7 +16,7 @@ A Module Type Package (MTP) is a standardized description (VDI/VDE/NAMUR 2658) o
 
 ## Prerequisites
 
-- .NET SDK 10.0.302 (pinned by `global.json`)
+- .NET SDK 10.0.400 (pinned by `global.json`)
 - AML Editor 6.4 or newer
 - Windows (the plugin shell is WPF, `net8.0-windows7.0`)
 

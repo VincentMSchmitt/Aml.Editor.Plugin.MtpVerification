@@ -7,7 +7,7 @@
     <AssemblyName>Aml.Editor.Plugin.MtpVerification</AssemblyName>
     <RootNamespace>Aml.Editor.Plugin.MtpVerification</RootNamespace>
     <PackageId>Aml.Editor.Plugin.MtpVerification</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Title>MTP Verification</Title>
     <PackageTags>AMLEditor; AMLEditorPlugin.Net; AutomationML; MTP</PackageTags>
     <Description>This plugin provides tools to open MTP files and validate them against the Semodia MTP Platform.</Description>

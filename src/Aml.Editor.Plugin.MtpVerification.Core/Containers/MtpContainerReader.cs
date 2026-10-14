@@ -8,9 +8,11 @@ namespace Aml.Editor.Plugin.MtpVerification.Core.Containers;
 /// </summary>
 public sealed class MtpContainerReader : IMtpContainerReader
 {
+    /// <inheritdoc />
     public bool IsBareAmlFile(string path) =>
         string.Equals(Path.GetExtension(path), ".aml", StringComparison.OrdinalIgnoreCase);
 
+    /// <inheritdoc />
     public MtpContext Read(string containerPath)
     {
         if (IsBareAmlFile(containerPath))
@@ -43,6 +45,7 @@ public sealed class MtpContainerReader : IMtpContainerReader
         }
     }
 
+    /// <inheritdoc />
     public string ExtractEmbeddedAml(string containerPath)
     {
         using var zip = OpenZip(containerPath);

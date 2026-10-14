@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net8.0": {
+      "Aml.Engine": {
+        "type": "Direct",
+        "requested": "[4.5.0, )",
+        "resolved": "4.5.0",
+        "contentHash": "oDXLgpIefZ7cCTz8eBsOoceHEUO4tnEzwewZfIdhUDVVZJitprUcP9CYB5hqjjDlieTiWOn8/VRPR7W4adkC2A==",
+        "dependencies": {
+          "Aml.Engine.Resources": "4.2.0",
+          "System.IO.Packaging": "10.0.2"
+        }
+      },
+      "Aml.Engine.Resources": {
+        "type": "Transitive",
+        "resolved": "4.2.0",
+        "contentHash": "+Kn+vYY3z34hI2t4KWS2/5iPY3EnDe6DarMMqTJ9ohVB+NexlEDuuzDjChUOXxrvM4+FiO9Yk/QvrlNXF7w5YQ==",
+        "dependencies": {
+          "System.Text.Json": "10.0.2"
+        }
+      },
+      "System.IO.Packaging": {
+        "type": "Transitive",
+        "resolved": "10.0.2",
+        "contentHash": "JTpM4z0wpoIHHDvlCU27HsXo+zVnpWib94HXQpzzr+jc/P9NYf4w353AK4MXyGq/grm1mbLi7eXsOsDU8sGmNg=="
+      },
+      "System.IO.Pipelines": {
+        "type": "Transitive",
+        "resolved": "10.0.2",
+        "contentHash": "EqMsn9r18ABvTDxrDce4OWDhBE3y+rR23ilG7Y3BudDKrDKrLG/hkD/JmeFZbctAPxSkCjyJ/Ddwbn/g7ufRJA=="
+      },
+      "System.Text.Encodings.Web": {
+        "type": "Transitive",
+        "resolved": "10.0.2",
+        "contentHash": "Ro4cLT4qpRy64crfLAy3ekihtXckeXrD5eI6qb6NDSEVyHcHsmH7KgN4dbnIuiBmXIoaCslx4SynLYxag1SLSQ=="
+      },
+      "System.Text.Json": {
+        "type": "Transitive",
+        "resolved": "10.0.2",
+        "contentHash": "zy8ey7I16G9neZ6uzxrnYwS7pidElzN8XarsBjGu7lE2m7afTKMEe18KbY3ZSmh/z/bR40oxjd6hlUcmOEaMHw==",
+        "dependencies": {
+          "System.IO.Pipelines": "10.0.2",
+          "System.Text.Encodings.Web": "10.0.2"
+        }
+      }
+    }
+  }
+}

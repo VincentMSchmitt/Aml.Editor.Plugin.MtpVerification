@@ -10,6 +10,8 @@ public interface ICredentialStore
     /// <summary>Null when nothing is stored. Never throws.</summary>
     StoredCredential? Get();
 
+    /// <summary>Stores <paramref name="credential"/>, replacing whatever was held before.</summary>
+    /// <param name="credential">The email/password pair to persist.</param>
     void Set(StoredCredential credential);
 
     /// <summary>Removes the stored credential. Succeeds silently when there is nothing to remove.</summary>

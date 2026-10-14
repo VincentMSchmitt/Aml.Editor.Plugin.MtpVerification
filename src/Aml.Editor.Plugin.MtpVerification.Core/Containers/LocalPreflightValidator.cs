@@ -2,6 +2,11 @@ using System.IO.Compression;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Containers;
 
+/// <summary>
+/// The local checks that run before any upload: the file exists, is non-empty, is a valid ZIP,
+/// and holds an <c>.aml</c> entry. Every check is gathered into one
+/// <see cref="PreflightResult"/> rather than failing at the first problem.
+/// </summary>
 public sealed class LocalPreflightValidator : ILocalPreflightValidator
 {
     /// <summary>
@@ -18,6 +23,7 @@ public sealed class LocalPreflightValidator : ILocalPreflightValidator
     /// </remarks>
     internal const string NoAmlEntryCode = "LOCAL_NO_AML_ENTRY";
 
+    /// <inheritdoc />
     public PreflightResult Validate(string containerPath)
     {
         var diagnostics = new List<Diagnostic>();

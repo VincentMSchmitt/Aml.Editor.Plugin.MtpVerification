@@ -4,6 +4,10 @@ using Aml.Editor.Plugin.MtpVerification.Core.Credentials;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Validation;
 
+/// <summary>
+/// Drives preflight, sign-in, submit and report polling in order, caching the token for the
+/// session so a run of validations signs in once.
+/// </summary>
 public sealed class ValidationOrchestrator : IValidationOrchestrator
 {
     private static readonly int[] ExportBackoffSeconds = { 0, 2, 3, 5, 8, 13 };
@@ -17,6 +21,15 @@ public sealed class ValidationOrchestrator : IValidationOrchestrator
     private string? _cachedJwt;
     private bool? _cachedIsRedacted;
 
+    /// <summary>Creates the orchestrator over its collaborators.</summary>
+    /// <param name="preflight">Runs the local checks that gate every submission.</param>
+    /// <param name="authClient">Signs in and reports the account's plan.</param>
+    /// <param name="client">Submits containers and fetches reports.</param>
+    /// <param name="credentials">Supplies the stored email/password to sign in with.</param>
+    /// <param name="delay">
+    /// How to wait between poll attempts, as (seconds, token). Defaults to a real delay; tests
+    /// pass a no-op so the backoff schedule is exercised without spending its wall-clock time.
+    /// </param>
     public ValidationOrchestrator(
         ILocalPreflightValidator preflight,
         ISemodiaAuthClient authClient,
@@ -31,12 +44,14 @@ public sealed class ValidationOrchestrator : IValidationOrchestrator
         _delay = delay ?? ((seconds, ct) => Task.Delay(TimeSpan.FromSeconds(seconds), ct));
     }
 
+    /// <inheritdoc />
     public void ResetSession()
     {
         _cachedJwt = null;
         _cachedIsRedacted = null;
     }
 
+    /// <inheritdoc />
     public async Task<ValidationOutcome> ValidateAsync(string containerPath, CancellationToken ct)
     {
         var preflight = _preflight.Validate(containerPath);

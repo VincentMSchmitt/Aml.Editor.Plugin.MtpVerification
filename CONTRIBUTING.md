@@ -49,6 +49,25 @@ dotnet build src/Aml.Editor.Plugin.MtpVerification -c Release
 
 `Release` is the only configuration whose output belongs in the shared `Plugins/` folder, because that folder is what the AML Editor's plugin source directory points at. A `Debug` build sitting beside a `Release` one gives the Plugin Manager two packages of the same plugin to choose between, and installing the wrong one means testing a build you did not mean to test. There should be no `Plugins/Aml.Editor.Plugin.MtpVerification/Debug/` folder — if one reappears, a build was run without `-c Release`; delete it rather than leaving it for the editor to find.
 
+## Documentation comments — mandatory under `src/`
+
+Every public and protected member under `src/` carries an XML documentation comment, and the build
+enforces it: `GenerateDocumentationFile` is on and `TreatWarningsAsErrors` turns `CS1591` (missing
+comment on a publicly visible member) into an error. An undocumented new member fails the build.
+
+- Use `/// <inheritdoc />` on interface implementations and overrides rather than restating the
+  contract in two places.
+- Document what the member is *for*, not what its signature already says. `<param>` on a value that
+  needs a caveat, `<returns>` where the meaning is not obvious from the name, `<exception>` where a
+  caller has to handle something.
+- Document every parameter or none — a partial `<param>` set is `CS1573`, which is also an error.
+- The comment body is XML: write `&amp;` for `&`, and make sure every `cref` resolves (a name in
+  another namespace needs qualifying).
+
+Test projects are exempt from `CS1591` only — xUnit method names are already full sentences, and
+documenting each `[Fact]` would add noise. They keep the documentation file switched on, so
+`IDE0005` (unused `using`) still applies to them.
+
 ## Build and test commands
 
 ```

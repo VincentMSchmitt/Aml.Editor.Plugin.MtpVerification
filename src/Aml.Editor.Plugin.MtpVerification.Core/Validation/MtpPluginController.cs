@@ -45,34 +45,52 @@ public sealed class MtpPluginController
     /// <summary>Raised whenever menu-command enablement or the auth state may have changed.</summary>
     public event EventHandler? StateChanged;
 
+    /// <summary>Whether the plugin is activated, and so whether its commands do anything.</summary>
     public bool IsActive { get; private set; }
 
+    /// <summary>Whether a sign-in has succeeded in this session.</summary>
     public bool IsLoggedIn { get; private set; }
 
     /// <summary>Drives the Settings window's status text; see <see cref="SetAuthState"/>.</summary>
     public AuthState AuthState { get; private set; } = AuthState.NoAccount;
 
+    /// <summary>The signed-in account's plan, or null when signed out or unknown.</summary>
     public string? PlanName { get; private set; }
 
     /// <summary>The exact wording to show for the current <see cref="AuthState"/>.</summary>
     public string? AuthMessage { get; private set; }
 
+    /// <summary>Whether the Open command should be enabled.</summary>
     public bool CanOpen => IsActive;
 
+    /// <summary>
+    /// Whether the Validate command should be enabled: active, signed in, and holding a container
+    /// that <see cref="OpenContainer"/> has already loaded.
+    /// </summary>
     public bool CanValidate => IsActive && IsLoggedIn && _containerPath is not null;
 
+    /// <summary>Whether a saved report is launched in the default viewer. Persisted on set.</summary>
     public bool OpenPdfAfterSave
     {
         get => _settings.OpenPdfAfterSave;
         set { _settings.OpenPdfAfterSave = value; SaveSettings(); }
     }
 
+    /// <summary>Whether onboarding is suppressed on activation. Persisted on set.</summary>
     public bool DontShowOnboardingAgain
     {
         get => _settings.DontShowOnboardingAgain;
         set { _settings.DontShowOnboardingAgain = value; SaveSettings(); }
     }
 
+    /// <summary>Creates the controller over everything it drives.</summary>
+    /// <param name="preflight">Runs the local checks before a container is submitted.</param>
+    /// <param name="reader">Reads container metadata and extracts the embedded AML.</param>
+    /// <param name="orchestrator">Runs the validation pipeline.</param>
+    /// <param name="credentials">Stores the sign-in the plugin re-uses across sessions.</param>
+    /// <param name="authClient">Verifies credentials when they are saved.</param>
+    /// <param name="settingsStore">Loads and persists the plugin's settings.</param>
+    /// <param name="ui">Every user-facing interaction, so this class stays testable without a Window.</param>
     public MtpPluginController(
         ILocalPreflightValidator preflight,
         IMtpContainerReader reader,
@@ -93,6 +111,11 @@ public sealed class MtpPluginController
         _settings = settingsStore.Load();
     }
 
+    /// <summary>
+    /// Activates the plugin: sweeps orphaned temp workspaces, reloads settings, restores the
+    /// stored sign-in, and shows onboarding unless the user has turned it off.
+    /// </summary>
+    /// <returns>A task that completes once the stored credentials have been checked.</returns>
     public async Task ActivateAsync()
     {
         IsActive = true;
@@ -106,6 +129,10 @@ public sealed class MtpPluginController
         await TryAutoLoginAsync();
     }
 
+    /// <summary>
+    /// Deactivates the plugin, closing transient windows and dropping the remembered container so
+    /// a later activation does not act on stale state.
+    /// </summary>
     public void Deactivate()
     {
         IsActive = false;
@@ -129,6 +156,7 @@ public sealed class MtpPluginController
     /// acts on whatever is already remembered, and stays disabled (<see cref="CanValidate"/>)
     /// until this has succeeded at least once.
     /// </summary>
+    /// <returns>True when a container is remembered afterwards.</returns>
     public bool OpenContainer()
     {
         if (!PickAndRememberContainer()) return false;
@@ -136,6 +164,12 @@ public sealed class MtpPluginController
         return true;
     }
 
+    /// <summary>
+    /// Validates the remembered container, showing progress throughout, then offers to save the
+    /// report. Never picks a container itself — <see cref="OpenContainer"/> is the only way one
+    /// is loaded.
+    /// </summary>
+    /// <returns>A task that completes when the run has finished and its result been reported.</returns>
     public async Task ValidateAsync()
     {
         if (_containerPath is null) return;
@@ -258,14 +292,24 @@ public sealed class MtpPluginController
     }
 
     /// <summary>Called when the editor itself is closing (host's INotifyAMLDocumentLoad.ApplicationClose).</summary>
+    /// <returns>Nothing; the call is a cleanup notification.</returns>
     public void OnApplicationClose()
     {
         DiscardExtractedAml();
         TempAmlWorkspace.CleanupSession();
     }
 
+    /// <summary>Reads the stored sign-in, so the settings window can prefill its fields.</summary>
+    /// <returns>The stored credential, or null when nothing is stored.</returns>
     public StoredCredential? GetSavedCredentials() => _credentials.Get();
 
+    /// <summary>
+    /// Verifies an email and password against the service and stores them only if they work, so a
+    /// credential that cannot sign in is never persisted.
+    /// </summary>
+    /// <param name="email">The address to verify.</param>
+    /// <param name="password">The password to verify.</param>
+    /// <returns>Whether the pair was accepted, and the wording to show for that result.</returns>
     public async Task<CredentialOutcome> SaveAndVerifyAsync(string email, string password)
     {
         try
@@ -282,6 +326,8 @@ public sealed class MtpPluginController
         return await VerifyLoginAsync(email, password);
     }
 
+    /// <summary>Removes the stored sign-in and resets the session so no cached token survives it.</summary>
+    /// <returns>The outcome, worded for display.</returns>
     public CredentialOutcome ClearCredentials()
     {
         try

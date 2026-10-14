@@ -5,6 +5,7 @@
 *.props   text eol=crlf
 *.targets text eol=crlf
 *.xaml    text eol=crlf
+*.config  text eol=crlf
 
 # .aml is XML, but is treated as binary deliberately: the test fixtures must be
 # byte-stable, because tests assert measured node counts against them and a

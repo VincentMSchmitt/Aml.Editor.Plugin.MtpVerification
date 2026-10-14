@@ -5,6 +5,11 @@ using Aml.Editor.Plugin.MtpVerification.Core.Auth;
 
 namespace Aml.Editor.Plugin.MtpVerification.Core.Validation;
 
+/// <summary>
+/// Talks to the Semodia MTP Platform's validation endpoints over a shared
+/// <see cref="HttpClient"/>. A report that is accepted but still generating surfaces as
+/// <see cref="ReportNotReadyException"/> so the caller can retry rather than fail.
+/// </summary>
 public sealed class SemodiaMtpClient : ISemodiaMtpClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -14,8 +19,14 @@ public sealed class SemodiaMtpClient : ISemodiaMtpClient
 
     private readonly HttpClient _http;
 
+    /// <summary>Creates the client over a shared <see cref="HttpClient"/>.</summary>
+    /// <param name="http">
+    /// The client to send on. Its <see cref="HttpClient.BaseAddress"/> supplies the service root,
+    /// so this class only ever builds relative URLs. Owned by the caller, never disposed here.
+    /// </param>
     public SemodiaMtpClient(HttpClient http) => _http = http;
 
+    /// <inheritdoc />
     public async Task<string> ValidateAsync(Stream container, string fileName, string jwt, CancellationToken ct)
     {
         using var form = new MultipartFormDataContent();
@@ -53,6 +64,7 @@ public sealed class SemodiaMtpClient : ISemodiaMtpClient
         return dto.ReportId;
     }
 
+    /// <inheritdoc />
     public async Task<byte[]> ExportReportAsync(string reportId, string jwt, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"MtpValidator/report/{reportId}/export?format=pdf");

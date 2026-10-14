@@ -27,7 +27,13 @@ namespace Aml.Editor.Plugin.MtpVerification;
 /// </summary>
 public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupportsThemes, INotifyAMLDocumentLoad, IToolBarIntegration
 {
-    private static readonly HttpClient Http = new()
+    // One HttpClient for the plugin's lifetime, which is the AML Editor's lifetime: a client per
+    // call would exhaust sockets, but a long-lived one never re-resolves DNS on its own, so a
+    // Semodia endpoint that moves would keep resolving to the dead address until the editor is
+    // restarted. PooledConnectionLifetime bounds that — connections are retired after two minutes
+    // and the next request resolves DNS again.
+    private static readonly HttpClient Http = new(
+        new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
     {
         BaseAddress = new Uri("https://api.mtp.semodia.com/v1/")
     };
@@ -39,6 +45,10 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
     private readonly RelayCommand _settingsCommand;
     private readonly List<PluginCommand> _toolBarCommands;
 
+    /// <summary>
+    /// Builds the plugin's whole object graph. This is the composition root — the only place
+    /// the concrete Windows credential store, HTTP clients and JSON settings store are named.
+    /// </summary>
     public MtpVerificationPlugin()
     {
         DisplayName = "MTP Verification";
@@ -145,14 +155,25 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
         }
     }
 
+    /// <summary>
+    /// False: this plugin does not track the editor's selection. It listens through
+    /// <see cref="INotifyAMLDocumentLoad"/> instead, which the host calls regardless.
+    /// </summary>
     public override bool IsReactive => false;
 
+    /// <summary>True: the plugin submits and reports on a document, never edits one.</summary>
     public override bool IsReadonly => true;
 
+    /// <summary>The package identity the AML Editor's Plugin Manager lists this under.</summary>
     public override string PackageName => "Aml.Editor.Plugin.MtpVerification";
 
+    /// <summary>The toolbar buttons the host renders for this plugin: Open and Validate.</summary>
     public List<PluginCommand> ToolBarCommands => _toolBarCommands;
 
+    /// <summary>
+    /// The host's command channel, assigned by the editor after construction — hence the
+    /// null-forgiving initialiser. Used to ask the editor to open a document.
+    /// </summary>
     public CommandExecution EditorCommand { get; set; } = null!;
 
     /// <summary>
@@ -164,10 +185,16 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
     /// from INotifyAMLDocumentLoad, is not IsReactive-gated and is the hook actually in use.
     /// This override is kept only because it's part of the base class surface.
     /// </summary>
+    /// <param name="amlFilePath">The path the host reports as newly active.</param>
     public override void ChangeAMLFilePath(string amlFilePath) => _controller.OnEditorDocumentChanged(amlFilePath);
 
+    /// <summary>Not used — this plugin does not track the editor's selection.</summary>
+    /// <param name="selectedObject">The host's newly selected object; ignored.</param>
     public override void ChangeSelectedObject(CAEXBasicObject selectedObject) { }
 
+    /// <summary>Not used — this plugin is driven by its own commands, not by host publications.</summary>
+    /// <param name="amlFilePath">The host's published file path; ignored.</param>
+    /// <param name="selectedObject">The host's published object; ignored.</param>
     public override void PublishAutomationMLFileAndObject(string amlFilePath, CAEXBasicObject selectedObject) { }
 
     /// <summary>Unused — DocumentUnLoaded is the hook this plugin actually needs.</summary>
@@ -182,16 +209,21 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
     /// are not gated by IsReactive, so — pending real-host confirmation — this should fire
     /// reliably where ChangeAMLFilePath did not.
     /// </summary>
+    /// <param name="document">The document the editor has just loaded.</param>
     public void DocumentLoaded(CAEXDocument document) => _controller.OnEditorDocumentChanged(document?.FilePath);
 
     /// <summary>
     /// Fires whenever the editor's active document closes, independent of IsActive/IsReactive —
     /// the correct signal for "nothing is open in the editor any more" (see docs/manual-test.md #11).
     /// </summary>
+    /// <returns>Nothing; the call is a notification.</returns>
     public void DocumentUnLoaded() => _controller.OnEditorDocumentClosed();
 
+    /// <summary>Fires when the editor itself is closing, so temp files can be cleaned up.</summary>
     public void ApplicationClose() => _controller.OnApplicationClose();
 
+    /// <summary>Runs when the user activates the plugin from the editor's plugin list.</summary>
+    /// <param name="parameter">The host's command parameter; forwarded to the base implementation.</param>
     protected override void ActivateCommandExecute(object parameter)
     {
         base.ActivateCommandExecute(parameter);
@@ -201,6 +233,8 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
         _ = ActivateSafeAsync();
     }
 
+    /// <summary>Runs when the user deactivates the plugin, or the editor terminates it.</summary>
+    /// <param name="parameter">The host's command parameter; forwarded to the base implementation.</param>
     protected override void TerminateCommandExecute(object parameter)
     {
         base.TerminateCommandExecute(parameter);
@@ -225,6 +259,8 @@ public sealed class MtpVerificationPlugin : PluginBase, IEditorCommanding, ISupp
         }
     }
 
+    /// <summary>Repaints this plugin's open windows when the host's theme changes.</summary>
+    /// <param name="theme">The host's new theme. The windows re-read it themselves.</param>
     public void OnThemeChanged(ApplicationTheme theme) => _ui.ApplyThemeToOpenWindows();
 
     private void OnControllerStateChanged(object? sender, EventArgs e)

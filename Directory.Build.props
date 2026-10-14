@@ -7,14 +7,48 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
-  <!-- Analyzer strictness. TreatWarningsAsErrors covers compiler (CS) warnings so real
-       defects cannot be committed. Style (IDE*) and analyzer (CA*) rules run and report,
-       but do not fail the build — they are fixed with `dotnet format`, at leisure. -->
+  <!-- Analyzer strictness. TreatWarningsAsErrors escalates EVERY warning this build produces
+       into an error — not only compiler (CS) warnings, but .NET analyzer (CA*) rules and, because
+       EnforceCodeStyleInBuild routes them through the same pipeline, style (IDE*) rules too.
+       Verified 2026-08-21: a planted CA2200 and a planted IDE0059 each failed the build outright.
+       A style slip therefore BLOCKS the build — it is not something to clean up with
+       `dotnet format` at leisure. Run `dotnet format` before building if in doubt.
+       The only exemptions are the ones named explicitly below and in NoWarn. -->
   <PropertyGroup>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Ship the XML documentation alongside the DLL, so the ///-comments this codebase already
+       carries reach consumers and IntelliSense instead of dying at the assembly boundary.
+       This also switches on IDE0005 (unused using directive), which Roslyn reports only when a
+       documentation file is being produced — combined with TreatWarningsAsErrors above, an unused
+       using now fails the build rather than accumulating silently.
+
+       CS1591 (missing XML comment on a publicly visible member) is NOT suppressed for src/:
+       every public and protected member there is documented, and TreatWarningsAsErrors above
+       means an undocumented new one fails the build. Use /// <inheritdoc /> on interface
+       implementations and overrides rather than restating the contract. -->
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- Test projects are exempt from CS1591 only. xUnit method names are already full sentences
+       and documenting each [Fact] would add noise, not information. GenerateDocumentationFile
+       stays on for them so IDE0005 (unused using) keeps running there too. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <!-- Reproducible restore. packages.lock.json pins the exact resolved graph — including the
+       transitive versions Directory.Packages.props never names — so a restore a year from now
+       resolves what this build resolved instead of whatever satisfies the ranges by then.
+       The lock files are committed. Restore with RestoreLockedMode=true to make a drifted
+       graph fail the restore rather than silently rewrite the lock. -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <PropertyGroup>

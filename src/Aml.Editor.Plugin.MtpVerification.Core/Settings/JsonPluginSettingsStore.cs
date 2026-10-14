@@ -13,13 +13,20 @@ public sealed class JsonPluginSettingsStore : IPluginSettingsStore
 
     private readonly string _filePath;
 
+    /// <summary>Creates a store over a settings file.</summary>
+    /// <param name="filePath">
+    /// Where to keep the file. Defaults to <see cref="DefaultPath"/>; tests pass a temp path.
+    /// </param>
     public JsonPluginSettingsStore(string? filePath = null) => _filePath = filePath ?? DefaultPath();
 
+    /// <summary>The per-user settings path under roaming application data.</summary>
+    /// <returns>Full path of <c>settings.json</c> in this plugin's own folder.</returns>
     public static string DefaultPath() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "Aml.Editor.Plugin.MtpVerification",
         "settings.json");
 
+    /// <inheritdoc />
     public PluginSettings Load()
     {
         try
@@ -34,6 +41,7 @@ public sealed class JsonPluginSettingsStore : IPluginSettingsStore
         }
     }
 
+    /// <inheritdoc />
     public void Save(PluginSettings settings)
     {
         var directory = Path.GetDirectoryName(_filePath);
