@@ -482,7 +482,9 @@ $RECYCLE.BIN/
 *.swp
 
 # Workspace-local
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
 .superpowers/
 Plugins/
 apikey.bin
