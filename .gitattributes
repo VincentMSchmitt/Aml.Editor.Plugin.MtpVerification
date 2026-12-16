@@ -16,3 +16,4 @@
 *.png    binary
 *.nupkg  binary
 *.bin    binary
+.claude/hooks/*.sh text eol=lf
