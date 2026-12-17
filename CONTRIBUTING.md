@@ -1,6 +1,6 @@
 # Contributing
 
-This is a local-only repository (no remote, no CI). These are the conventions the codebase already follows; keep following them.
+This repository is on GitHub, with no CI. These are the conventions the codebase already follows; keep following them.
 
 ## Commit messages
 

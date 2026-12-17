@@ -139,7 +139,7 @@ On a successful `OpenContainer()`, the controller extracts the embedded `.aml` t
 **Auth:** email + password login → JWT (see "Auth reality" above)
 **Validate:** submit container → `reportId`; **export:** poll `reportId` until the PDF report is ready (see backoff schedule above)
 
-Full API schema / domain background: see the Obsidian note `Semodia MTP API` (in `01 - Projects/AMLEditor Plugin - MTP Verification/`) in the Second Brain below. Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth over older written specs when they disagree — this API has changed shape at least twice (see the `git log` around the JWT rewrite).
+Full API schema / domain background: see the Obsidian note `Semodia MTP API` (in `01 - Projects/MTP Verification/`) in the Second Brain below. Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth over older written specs when they disagree — this API has changed shape at least twice (see the `git log` around the JWT rewrite).
 
 ## Second Brain (Obsidian Vault)
 
@@ -149,40 +149,40 @@ The primary knowledge base for this project lives in an Obsidian vault. Always r
 Windows: `C:\Obsidian\Obsidian`
 MacOS: `~/Obsidian/Obsidian`
 
-The vault is organised by [PARA](https://fortelabs.com/blog/para/); there is **no** vault-wide root index — each folder is self-indexing. **Start with** `01 - Projects/AMLEditor Plugin - MTP Verification/INDEX.md`, this project's navigation hub (Getting Started path, File Map, reading order, implementation baseline).
+The vault is organised by [PARA](https://fortelabs.com/blog/para/); there is **no** vault-wide root index — each folder is self-indexing. **Start with** `01 - Projects/MTP Verification/MTP Verification.md`, this project's navigation hub (Getting Started path, File Map, reading order, implementation baseline).
 
-Project-specific notes — `01 - Projects/AMLEditor Plugin - MTP Verification/`:
+Project-specific notes — `01 - Projects/MTP Verification/`:
 
 | Note | When to read it |
 |---|---|
-| `INDEX.md` | Navigation hub — start here |
+| `MTP Verification.md` | Navigation hub — start here |
 | `MTP Plugin Implementation.md` | As-built architecture: Core/WPF split, `ValidationOrchestrator` pipeline, open-in-editor, exception mapping |
 | `Semodia MTP API.md` | The endpoints/DTOs this plugin calls — JWT auth, validate, export, full `/v1` table |
 | `Development Environment.md` | Building/testing/packing *this repo* — the Windows build and `dotnet` commands |
 | `Testing Strategy.md` | The Core xUnit suite and the manual sandbox test protocol |
 | `JWT Auth Bug 2026-07-08.md` | Background on the (resolved) JWT gateway auth issue |
 
-General AML Editor plugin knowledge — `02 - Areas/AMLEditor/`:
+General AML Editor plugin knowledge — `02 - Areas/AML/Editor Plugins/`:
 
 | Note | When to read it |
 |---|---|
-| `AMLEditor Plugin Development Guide.md` | Step-by-step: project setup, NuGet packages, docked view, packaging |
-| `AMLEditor Architecture.md` | Plugin loading (`AssemblyLoadContext`), contract interfaces, editor callbacks |
-| `AMLEditor Plugin Contract Reference.md` | Full interface catalogue, incl. the `IsReactive` callback-gating trap |
-| `AMLEditor Plugin Integration Patterns.md` | Docked / toolbar / multi-view / reactive patterns |
-| `AMLEditor Plugin Dev Environment.md` | The *general* plugin toolchain (vs. this repo's own build split above) |
-| `AMLEditor Plugin Testing.md` | Sandbox-based testing approach |
-| `AMLEditor UI Design Language.md` | WPF/MahApps/Aml.Skins theming and XAML conventions |
-| `AMLEditor SDK Examples.md` | The V8 example projects to copy from |
+| `Building/AMLEditor Plugin Development Guide.md` | Step-by-step: project setup, NuGet packages, docked view, packaging |
+| `Host/AMLEditor Architecture.md` | Plugin loading (`AssemblyLoadContext`), contract interfaces, editor callbacks |
+| `Host/AMLEditor Plugin Contract Reference.md` | Full interface catalogue, incl. the `IsReactive` callback-gating trap |
+| `Building/AMLEditor Plugin Integration Patterns.md` | Docked / toolbar / multi-view / reactive patterns |
+| `Building/AMLEditor Plugin Dev Environment.md` | The *general* plugin toolchain (vs. this repo's own build split above) |
+| `Building/AMLEditor Plugin Testing.md` | Sandbox-based testing approach |
+| `UI/AMLEditor UI Design Language.md` | WPF/MahApps/Aml.Skins theming and XAML conventions |
+| `Building/AMLEditor SDK Examples.md` | The V8 example projects to copy from |
 
 > [!note] Note names changed in the PARA reorganisation
-> These notes were previously numbered (`00_INDEX.md`, `04_PLUGIN_DEVELOPMENT_GUIDE.md`, `07_SEMODIA_MTP_API.md`, …). Those filenames no longer exist — search by title or alias rather than by the old numbers. The project folder was also renamed from `Semodia MTP` to `AMLEditor Plugin - MTP Verification` on 2026-08-07.
+> These notes were previously numbered (`00_INDEX.md`, `04_PLUGIN_DEVELOPMENT_GUIDE.md`, `07_SEMODIA_MTP_API.md`, …). Those filenames no longer exist — search by title or alias rather than by the old numbers. The project folder was also renamed from `Semodia MTP` to `AMLEditor Plugin - MTP Verification` on 2026-08-07, and later to `MTP Verification`; folder notes are named after their folder since 2026-08-15, so `INDEX.md` is now `MTP Verification.md`.
 
 ## Manual Sandbox Testing
 
 There is no automated test coverage for the WPF shell — `docs/manual-test.md` is the checklist and must be run by hand on Windows after shell/auth/validation changes.
 
-- **Lives outside this repo:** a static reference snapshot of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) at `../References/AML Foundation/Aml.Editor.Plugin.Sdk` (see that folder's `CLAUDE.md`). The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` — run it directly. If it's missing or stale, rebuild with `dotnet build Aml.Editor.Plugin.Sandbox.csproj` from that project's folder; its `.sln` was removed during `References/` cleanup (the snapshot has no `.git`/`.sln`/signing-key files, it's read-only reference material), but the bare `.csproj` builds fine.
+- **Lives outside this repo:** a static reference snapshot of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) at `../References/AML Foundation/Aml.Editor.Plugin.Sdk` (see `../References/AML Foundation/CLAUDE.md`). The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` — run it directly. If it's missing or stale, rebuild with `dotnet build Aml.Editor.Plugin.Sandbox.csproj` from that project's folder; its `.sln` was removed during `References/` cleanup (the snapshot has no `.git`/`.sln`/signing-key files, it's read-only reference material), but the bare `.csproj` builds fine.
 - **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick `..\Plugins\` (the workspace-level folder, which loads this plugin and the sibling MTP Control plugin together) or `..\Plugins\Aml.Editor.Plugin.MtpVerification\Release\net8.0-windows7.0\` for this one alone (see Build & Test), and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu — nothing docks; every command, including Activate, is invoked from that menu.
 
 Deliberately deferred review findings — including a known race between Open and a running validation — are recorded in `docs/known-gaps.md`; check it before assuming a rough edge is undiscovered.
