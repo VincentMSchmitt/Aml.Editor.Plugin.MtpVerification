@@ -6,13 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **`Aml.Editor.Plugin.MtpVerification`** — an AutomationML (AML) Editor plugin that validates the currently open MTP/AML container against the Semodia MTP Platform REST API and, on success, shows the report and opens the embedded AML file in the editor's own document view.
 
-## Environment: WSL + Windows
+## Environment
 
-Development happens **in WSL**, but the WPF plugin project is Windows-only (`net8.0-windows7.0`) and can only be built/run with a Windows .NET SDK — `dotnet` on the WSL `$PATH` (if present at all) is the Linux SDK and **cannot** build or restore this project. Practical implications:
+The WPF plugin project is Windows-only (`net8.0-windows7.0`): it is built, packed and tested on **Windows**, with the .NET SDK pinned in `global.json` (`10.0.400`, `rollForward: latestFeature`). Practical implications:
 
-- The `.Core` project (`net8.0`, no WPF) is genuinely cross-platform — if a Linux/WSL `dotnet` SDK is installed, its build/tests can run directly in WSL.
-- To build/pack/run the WPF project (`src/Aml.Editor.Plugin.MtpVerification`) or the sandbox host, invoke the **Windows** `dotnet.exe`/MSBuild from WSL (e.g. `dotnet.exe build ...`), or hand off to a Windows session — Core built/tested cross-platform, WPF shell finished on Windows.
-- `git` in this checkout needs `-c safe.directory='*'` (or a configured `safe.directory` entry) when invoked from WSL against the Windows-mounted path — dubious-ownership check triggers on the `/mnt/c` mount.
+- The `.Core` project and its test project (`net8.0`, no WPF) are genuinely cross-platform — their build/tests are not tied to Windows.
+- Build/pack/run the WPF project (`src/Aml.Editor.Plugin.MtpVerification`) and the sandbox host on Windows — Core built/tested cross-platform, WPF shell finished on Windows.
 
 ## Repo Layout
 
@@ -41,8 +40,8 @@ directory points at: a `Debug` build sitting beside a `Release` one gives the Pl
 packages of the same plugin to choose between, and installing the wrong one means manually testing a
 build you did not mean to test. There should be no `Plugins/Aml.Editor.Plugin.MtpVerification/Debug/`
 folder — if one reappears, a build was run without `-c Release`; delete it rather than leaving it for
-the editor to find, and delete superseded `.nupkg`s for the same reason. This is a workspace-wide
-convention shared with the sibling MTP Control plugin — see the workspace-root `CLAUDE.md`.
+the editor to find, and delete superseded `.nupkg`s for the same reason. This convention is shared with the sibling MTP
+Control plugin.
 
 `GeneratePackageOnBuild` is on, so a build already packs; `dotnet pack` on its own does **not** build first, and fails with `NU5026` on a tree that has never been built — build once, then pack.
 
@@ -159,7 +158,7 @@ Project-specific notes — `01 - Projects/AMLEditor Plugin - MTP Verification/`:
 | `INDEX.md` | Navigation hub — start here |
 | `MTP Plugin Implementation.md` | As-built architecture: Core/WPF split, `ValidationOrchestrator` pipeline, open-in-editor, exception mapping |
 | `Semodia MTP API.md` | The endpoints/DTOs this plugin calls — JWT auth, validate, export, full `/v1` table |
-| `Development Environment.md` | Building/testing/packing *this repo* — the WSL + Windows split and `dotnet` commands |
+| `Development Environment.md` | Building/testing/packing *this repo* — the Windows build and `dotnet` commands |
 | `Testing Strategy.md` | The Core xUnit suite and the manual sandbox test protocol |
 | `JWT Auth Bug 2026-07-08.md` | Background on the (resolved) JWT gateway auth issue |
 
