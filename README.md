@@ -26,11 +26,11 @@ A Module Type Package (MTP) is a standardized description (VDI/VDE/NAMUR 2658) o
 dotnet build src/Aml.Editor.Plugin.MtpVerification -c Release
 ```
 
-Always build `Release` — the AML Editor's plugin source directory is pointed at a shared output folder, and a `Debug` build sitting next to a `Release` one gives the Plugin Manager two packages of the same plugin to choose between.
+Always build `Release`. The package lands in the SDK default location, `src/Aml.Editor.Plugin.MtpVerification/bin/Release/`.
 
 ## Install
 
-Point the AML Editor's plugin source directory at the workspace-level `Plugins/` folder (one level above this repo). The build above writes the package to `Plugins/Aml.Editor.Plugin.MtpVerification/Release/net8.0-windows7.0/`, alongside the sibling MTP Control plugin's own output; the editor's plugin source directory needs to be set to `Plugins/` only once.
+Point the AML Editor's plugin source directory (PlugIn menu → Plugin Manager → Settings) at `src/Aml.Editor.Plugin.MtpVerification/bin/Release/`, the folder holding the `.nupkg`.
 
 ## Test
 
@@ -50,7 +50,7 @@ tests/Aml.Editor.Plugin.MtpVerification.Core.Tests   xUnit tests for Core (net8.
 docs/                                        Manual test checklist, known gaps, UML diagrams
 ```
 
-Root convention files: `.editorconfig`, `.gitattributes`, `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `global.json`.
+Root convention files: `.editorconfig`, `.gitattributes`, `Directory.Build.props`, `Directory.Packages.props`, `global.json`.
 
 ## Screenshots
 

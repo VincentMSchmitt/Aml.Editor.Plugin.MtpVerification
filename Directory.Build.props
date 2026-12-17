@@ -58,38 +58,4 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
-  <!-- Build output goes to ONE shared folder at the workspace root, above both plugin repos:
-         <workspace>\Plugins\<ProjectName>\<Configuration>\<tfm>\
-       holding the plugin DLL, its deps.json, its bundled dependency DLLs and the .nupkg.
-
-       Reason: the AML Editor's plugin source directory and the sandbox host's folder picker can
-       then be aimed at a single path — <workspace>\Plugins — and pick up both this plugin and
-       the MTP Control plugin from it. Both search recursively, so the per-project subfolder
-       costs nothing, and it keeps the two plugins' bundled dependency sets in separate folders
-       instead of letting them overwrite each other.
-
-       One '..' segment: repo root -> workspace root. The output
-       therefore lands OUTSIDE this git repo, which is why nothing here needs a .gitignore entry.
-
-       Anchored on $(MSBuildThisFileDirectory), deliberately NOT on $(SolutionDir):
-       $(SolutionDir) is only defined when MSBuild is driven by a .sln. Building this
-       .csproj directly (dotnet build/pack src\...\<Project>.csproj) leaves it empty and the
-       path silently collapses to a project-relative build\Plugins\..., so the output would
-       land in a different place depending on how the build was invoked.
-
-       PackageOutputPath is set explicitly because its SDK default is $(OutputPath) as it
-       stands *before* the TargetFramework is appended, which would drop the .nupkg one
-       directory above the DLL it describes — see Directory.Build.targets, which is where
-       PackageOutputPath itself is actually set (it needs $(TargetFramework), and this file
-       is imported before the .csproj body declares it).
-
-       Scoped to Configuration=='Release' as well as project name: Debug builds (including the
-       Debug build that `dotnet format`'s verify-no-changes check performs internally)
-       deliberately fall back to the project's own bin/Debug/ instead, so nothing but Release
-       output ever reaches the shared Plugins/ tree — a Debug package sitting next to the
-       Release one would give the AML Editor two packages of the same plugin to choose between. -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Aml.Editor.Plugin.MtpVerification' AND '$(Configuration)' == 'Release'">
-    <BaseOutputPath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'Plugins', '$(MSBuildProjectName)'))</BaseOutputPath>
-  </PropertyGroup>
-
 </Project>

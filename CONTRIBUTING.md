@@ -47,7 +47,7 @@ Always build the plugin as `Release`:
 dotnet build src/Aml.Editor.Plugin.MtpVerification -c Release
 ```
 
-`Release` is the only configuration whose output belongs in the shared `Plugins/` folder, because that folder is what the AML Editor's plugin source directory points at. A `Debug` build sitting beside a `Release` one gives the Plugin Manager two packages of the same plugin to choose between, and installing the wrong one means testing a build you did not mean to test. There should be no `Plugins/Aml.Editor.Plugin.MtpVerification/Debug/` folder — if one reappears, a build was run without `-c Release`; delete it rather than leaving it for the editor to find.
+Output goes to the SDK default `src/Aml.Editor.Plugin.MtpVerification/bin/Release/` (`.nupkg`) and its `net8.0-windows7.0/` subfolder (DLLs). Point the AML Editor's plugin source at `bin/Release/`, so a `Debug` build is never installed by accident.
 
 ## Documentation comments — mandatory under `src/`
 

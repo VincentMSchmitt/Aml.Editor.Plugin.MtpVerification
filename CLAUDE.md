@@ -35,30 +35,20 @@ dotnet test tests/Aml.Editor.Plugin.MtpVerification.Core.Tests --filter "FullyQu
 dotnet build src/Aml.Editor.Plugin.MtpVerification -c Release   # GeneratePackageOnBuild is on, so this also packs
 ```
 
-**Always build the plugin as `Release`.** `Release` is the only configuration whose output should ever
-reach the shared `Plugins/` folder, because that folder is what the AML Editor's plugin source
-directory points at: a `Debug` build sitting beside a `Release` one gives the Plugin Manager two
-packages of the same plugin to choose between, and installing the wrong one means manually testing a
-build you did not mean to test. There should be no `Plugins/Aml.Editor.Plugin.MtpVerification/Debug/`
-folder — if one reappears, a build was run without `-c Release`; delete it rather than leaving it for
-the editor to find, and delete superseded `.nupkg`s for the same reason. This is a workspace-wide
-convention shared with the sibling MTP Control plugin — see the workspace-root `CLAUDE.md`.
+**Always build the plugin as `Release`** and point the AML Editor's plugin source / the sandbox's
+folder picker at the `Release` output, so you never install or test a `Debug` build by accident.
+Delete superseded `.nupkg`s from that folder, so the Plugin Manager only sees the current one.
 
 `GeneratePackageOnBuild` is on, so a build already packs; `dotnet pack` on its own does **not** build first, and fails with `NU5026` on a tree that has never been built — build once, then pack.
 
-**Where the plugin build output goes.** The plugin project (only that one — `.Core` and the tests keep their default `bin/obj`) writes its DLL, `deps.json` and bundled dependency DLLs into a shared folder at the **workspace root**, one level above this repo:
+**Where the plugin build output goes.** Nowhere special — all projects use the plain .NET SDK defaults (no `BaseOutputPath`/`OutputPath`/`PackageOutputPath` overrides). For the plugin project that means:
 
 ```
-../Plugins/Aml.Editor.Plugin.MtpVerification/Release/net8.0-windows7.0/
+src/Aml.Editor.Plugin.MtpVerification/bin/Release/net8.0-windows7.0/              # DLL, deps.json, bundled dependency DLLs
+src/Aml.Editor.Plugin.MtpVerification/bin/Release/Aml.Editor.Plugin.MtpVerification.<Version>.nupkg
 ```
 
-i.e. `C:\Dev\AMLEditor Plugins\Plugins\Aml.Editor.Plugin.MtpVerification\Release\net8.0-windows7.0\`.
-
-**Exception — the `.nupkg` goes flat into `../Plugins/`**, not into the subfolder above. The real editor's Plugin Manager reads a folder source as a NuGet local feed, and NuGet only finds packages at the feed's top level (or in `<id>\<version>\` folders) — it does **not** search recursively. Verified 2026-10-12: with `<workspace>\Plugins` as the source, packages under `<Project>\Release\<tfm>\` were not listed at all. `PackageOutputPath` in `Directory.Build.targets` therefore points at `<workspace>\Plugins\` itself, so one source lists this plugin and its siblings together.
-
-The reason is the host: the AML Editor's plugin source directory and the sandbox's folder picker are aimed at one path — `<workspace>\Plugins` — and pick up **both** this plugin and the sibling MTP Control plugin, which writes into the same tree under its own project name. The sandbox's folder picker searches recursively for DLLs, so the per-project subfolder costs nothing and keeps the two plugins' bundled dependency sets from overwriting each other. Because the output lands outside the repo, nothing here needs a `.gitignore` entry for it.
-
-The path is **not** set in the `.csproj`: `BaseOutputPath` lives in this repo's `Directory.Build.props`, `PackageOutputPath` in `Directory.Build.targets` (flat `<workspace>\Plugins\`, see above). Both are anchored on `$(MSBuildThisFileDirectory)` (three `..` segments: `src\<Project>` → repo root → workspace root) — deliberately **not** `$(SolutionDir)`, which is empty whenever MSBuild is driven by the `.csproj` instead of the `.sln` and would silently relocate the output to a project-relative `build\Plugins\...`. Building via the `.sln` and building the `.csproj` directly land in exactly the same folder.
+`bin/` is covered by `.gitignore`. The real editor's Plugin Manager reads a folder source as a NuGet local feed and does **not** search recursively, so its source must point at `bin\Release\` (where the `.nupkg` is), not at `bin\` or the TFM subfolder.
 
 Package versions are centrally managed in `Directory.Packages.props` (`ManagePackageVersionsCentrally=true`) — add or bump a `<PackageVersion>` there, not a version attribute on the `<PackageReference>` in the `.csproj`.
 
@@ -184,7 +174,7 @@ General AML Editor plugin knowledge — `02 - Areas/AMLEditor/`:
 There is no automated test coverage for the WPF shell — `docs/manual-test.md` is the checklist and must be run by hand on Windows after shell/auth/validation changes.
 
 - **Lives outside this repo:** a static reference snapshot of [AutomationML/AMLEditorPlugin](https://github.com/AutomationML/AMLEditorPlugin) at `../References/AML Foundation/Aml.Editor.Plugin.Sdk` (see that folder's `CLAUDE.md`). The V8 sandbox project is `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\`; a prebuilt exe already exists at `PlugInDevelopment_V8\Aml.Editor.Plugin.Sandbox\build\Debug\net8.0-windows\Aml.Editor.Plugin.Sandbox.exe` — run it directly. If it's missing or stale, rebuild with `dotnet build Aml.Editor.Plugin.Sandbox.csproj` from that project's folder; its `.sln` was removed during `References/` cleanup (the snapshot has no `.git`/`.sln`/signing-key files, it's read-only reference material), but the bare `.csproj` builds fine.
-- **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick `..\Plugins\` (the workspace-level folder, which loads this plugin and the sibling MTP Control plugin together) or `..\Plugins\Aml.Editor.Plugin.MtpVerification\Release\net8.0-windows7.0\` for this one alone (see Build & Test), and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu — nothing docks; every command, including Activate, is invoked from that menu.
+- **This sandbox build has no "Plugin Manager" UI** (that only exists in the real editor). The gear icon top-right opens a *folder* picker — pick `src\Aml.Editor.Plugin.MtpVerification\bin\Release\` (see Build & Test), and it loads immediately (recursively finds the `.nupkg`, then the matching `.dll` alongside it — no separate Update/Install step). Load errors surface as a `MessageBox`. A loaded plugin appears under a "PlugIns" menu — nothing docks; every command, including Activate, is invoked from that menu.
 
 Deliberately deferred review findings — including a known race between Open and a running validation — are recorded in `docs/known-gaps.md`; check it before assuming a rough edge is undiscovered.
 
