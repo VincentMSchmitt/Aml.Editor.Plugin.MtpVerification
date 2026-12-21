@@ -139,44 +139,7 @@ On a successful `OpenContainer()`, the controller extracts the embedded `.aml` t
 **Auth:** email + password login → JWT (see "Auth reality" above)
 **Validate:** submit container → `reportId`; **export:** poll `reportId` until the PDF report is ready (see backoff schedule above)
 
-Full API schema / domain background: see the Obsidian note `Semodia MTP API` (in `01 - Projects/MTP Verification/`) in the Second Brain below. Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth over older written specs when they disagree — this API has changed shape at least twice (see the `git log` around the JWT rewrite).
-
-## Second Brain (Obsidian Vault)
-
-The primary knowledge base for this project lives in an Obsidian vault. Always read from here when you need domain, architecture, API, or implementation context beyond what's in this file or `docs/`.
-
-**Vault path:**
-Windows: `C:\Obsidian\Obsidian`
-MacOS: `~/Obsidian/Obsidian`
-
-The vault is organised by [PARA](https://fortelabs.com/blog/para/); there is **no** vault-wide root index — each folder is self-indexing. **Start with** `01 - Projects/MTP Verification/MTP Verification.md`, this project's navigation hub (Getting Started path, File Map, reading order, implementation baseline).
-
-Project-specific notes — `01 - Projects/MTP Verification/`:
-
-| Note | When to read it |
-|---|---|
-| `MTP Verification.md` | Navigation hub — start here |
-| `MTP Plugin Implementation.md` | As-built architecture: Core/WPF split, `ValidationOrchestrator` pipeline, open-in-editor, exception mapping |
-| `Semodia MTP API.md` | The endpoints/DTOs this plugin calls — JWT auth, validate, export, full `/v1` table |
-| `Development Environment.md` | Building/testing/packing *this repo* — the Windows build and `dotnet` commands |
-| `Testing Strategy.md` | The Core xUnit suite and the manual sandbox test protocol |
-| `JWT Auth Bug 2026-07-08.md` | Background on the (resolved) JWT gateway auth issue |
-
-General AML Editor plugin knowledge — `02 - Areas/AML/Editor Plugins/`:
-
-| Note | When to read it |
-|---|---|
-| `Building/AMLEditor Plugin Development Guide.md` | Step-by-step: project setup, NuGet packages, docked view, packaging |
-| `Host/AMLEditor Architecture.md` | Plugin loading (`AssemblyLoadContext`), contract interfaces, editor callbacks |
-| `Host/AMLEditor Plugin Contract Reference.md` | Full interface catalogue, incl. the `IsReactive` callback-gating trap |
-| `Building/AMLEditor Plugin Integration Patterns.md` | Docked / toolbar / multi-view / reactive patterns |
-| `Building/AMLEditor Plugin Dev Environment.md` | The *general* plugin toolchain (vs. this repo's own build split above) |
-| `Building/AMLEditor Plugin Testing.md` | Sandbox-based testing approach |
-| `UI/AMLEditor UI Design Language.md` | WPF/MahApps/Aml.Skins theming and XAML conventions |
-| `Building/AMLEditor SDK Examples.md` | The V8 example projects to copy from |
-
-> [!note] Note names changed in the PARA reorganisation
-> These notes were previously numbered (`00_INDEX.md`, `04_PLUGIN_DEVELOPMENT_GUIDE.md`, `07_SEMODIA_MTP_API.md`, …). Those filenames no longer exist — search by title or alias rather than by the old numbers. The project folder was also renamed from `Semodia MTP` to `AMLEditor Plugin - MTP Verification` on 2026-08-07, and later to `MTP Verification`; folder notes are named after their folder since 2026-08-15, so `INDEX.md` is now `MTP Verification.md`.
+Treat the code (`ISemodiaAuthClient`, `ISemodiaMtpClient`, `SemodiaAuthClient`, `SemodiaMtpClient`) as the source of truth for this API over older written specs when they disagree — this API has changed shape at least twice (see the `git log` around the JWT rewrite).
 
 ## Manual Sandbox Testing
 
